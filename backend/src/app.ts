@@ -1,13 +1,16 @@
 import compression from 'compression'
+import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import type { AuthService } from './modules/auth/authService'
 import { buildAuthRouter } from './modules/auth/authRoutes'
+import type { SessionCookieSettings } from './modules/auth/sessionCookie'
 import type { TokenService } from './modules/auth/tokenService'
 import { TooManyRequestsError } from './shared/errors'
 import { errorHandler, notFoundHandler } from './shared/http/errorHandler'
+import { rejectCrossSiteWrites } from './shared/http/rejectCrossSiteWrites'
 
 export interface RateLimitSettings {
   windowMs: number
@@ -20,7 +23,9 @@ export interface RateLimitSettings {
 export interface AppDependencies {
   authService: AuthService
   tokens: TokenService
+  /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
+  sessionCookie: SessionCookieSettings
   rateLimits: RateLimitSettings
   /** Resolves true when the database answers; used by the health check. */
   checkDatabase: () => Promise<boolean>
@@ -46,7 +51,10 @@ export function createApp(deps: AppDependencies) {
 
   app.use(helmet())
   app.use(compression())
-  app.use(cors({ origin: deps.corsOrigin }))
+  const frontendOrigins = ([] as string[]).concat(deps.corsOrigin)
+  app.use(cors({ origin: frontendOrigins, credentials: true }))
+  app.use(rejectCrossSiteWrites(frontendOrigins))
+  app.use(cookieParser())
   app.use(express.json({ limit: '10kb' }))
 
   app.get('/api/health', async (_req, res) => {
@@ -56,7 +64,15 @@ export function createApp(deps: AppDependencies) {
 
   const { windowMs, authRequests, apiRequests } = deps.rateLimits
   app.use('/api', limiter(windowMs, apiRequests))
-  app.use('/api/auth', buildAuthRouter(deps.authService, deps.tokens, limiter(windowMs, authRequests)))
+  app.use(
+    '/api/auth',
+    buildAuthRouter({
+      authService: deps.authService,
+      tokens: deps.tokens,
+      credentialLimiter: limiter(windowMs, authRequests),
+      sessionCookie: deps.sessionCookie,
+    }),
+  )
 
   app.use(notFoundHandler)
   app.use(errorHandler)

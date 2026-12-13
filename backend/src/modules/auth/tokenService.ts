@@ -19,8 +19,8 @@ export interface TokenService {
 }
 
 const MIN_SECRET_LENGTH = 32
-const SESSION_LIFETIME = '1d'
-const REMEMBERED_LIFETIME = '30d'
+const SESSION_LIFETIME_SECONDS = 24 * 60 * 60
+export const REMEMBERED_LIFETIME_SECONDS = 30 * 24 * 60 * 60
 const ALGORITHM = 'HS256'
 
 /**
@@ -41,7 +41,7 @@ export class JwtTokenService implements TokenService {
     return jwt.sign({ role: subject.role }, this.secret, {
       subject: subject.id,
       algorithm: ALGORITHM,
-      expiresIn: rememberMe ? REMEMBERED_LIFETIME : SESSION_LIFETIME,
+      expiresIn: rememberMe ? REMEMBERED_LIFETIME_SECONDS : SESSION_LIFETIME_SECONDS,
     })
   }
 

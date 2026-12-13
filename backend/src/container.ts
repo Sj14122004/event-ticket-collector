@@ -54,5 +54,6 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     rateLimits: config.rateLimits,
     trustProxy: config.trustProxy,
     checkDatabase: () => checkDatabase(pool),
+    sessionCookie: config.sessionCookie,
   })
 }

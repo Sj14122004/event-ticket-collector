@@ -82,6 +82,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     trustProxy: parseTrustProxy(e.TRUST_PROXY),
     rateLimits: { windowMs: e.RATE_LIMIT_WINDOW_MS, authRequests: e.RATE_LIMIT_AUTH, apiRequests: e.RATE_LIMIT_API },
     turnstileSecretKey: e.TURNSTILE_SECRET_KEY,
+    /** The session cookie is HTTPS-only in production. */
+    sessionCookie: { secure: e.NODE_ENV === 'production' },
     /** Google sign-in, when both settings are present. */
     google:
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : undefined,

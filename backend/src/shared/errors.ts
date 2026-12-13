@@ -70,6 +70,12 @@ export class GoogleSignInUnavailableError extends AppError {
   }
 }
 
+export class CrossSiteRequestError extends AppError {
+  constructor() {
+    super(403, 'CROSS_SITE_REQUEST', 'This request came from another website and was blocked.')
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor() {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')
