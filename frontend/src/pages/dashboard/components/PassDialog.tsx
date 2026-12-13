@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { Pass } from '../../../data/dashboardData'
+import type { Pass } from '../passes'
 import { CloseIcon } from './Icons'
 import { PassQrCode } from './TicketCodes'
 

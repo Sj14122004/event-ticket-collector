@@ -1,17 +1,40 @@
-import { useState } from 'react'
-import { weeklyDrawClosesAt } from '../../../data/dashboardData'
+import { enterContest, getPerks, type Perks } from '../../../services/api'
 import { useCountdown } from '../useCountdown'
+import { useLoad } from '../useLoad'
 import { CopyIcon } from './Icons'
 import { PillButton } from './Panel'
 
 const pad = (value: number) => String(value).padStart(2, '0')
-const FLASH_CODE = 'FLASH20'
 
 /** Three live offers, each colour-coded by kind: signal for draws, signal for meet & greets, signal for discounts. */
 export function PerksRow({ onNotify, onBrowseDeals }: { onNotify: (message: string) => void; onBrowseDeals: () => void }) {
-  const left = useCountdown(weeklyDrawClosesAt)
-  const [drawEntered, setDrawEntered] = useState(false)
-  const [raffleEntered, setRaffleEntered] = useState(false)
+  const perks = useLoad(getPerks)
+  if (perks.error) return <p role="alert" className="text-signal">{perks.error}</p>
+  if (!perks.data) return <p className="text-mute">Loading perks…</p>
+  return <PerkCards perks={perks.data} onChange={perks.setData} onNotify={onNotify} onBrowseDeals={onBrowseDeals} />
+}
+
+interface PerkCardsProps {
+  perks: Perks
+  onChange: (perks: Perks) => void
+  onNotify: (message: string) => void
+  onBrowseDeals: () => void
+}
+
+function PerkCards({ perks, onChange, onNotify, onBrowseDeals }: PerkCardsProps) {
+  const left = useCountdown(perks.draw.closesAt)
+  const FLASH_CODE = perks.offer.code
+  const drawEntered = perks.draw.entered
+  const raffleEntered = perks.raffle.entered
+
+  async function enter(contest: 'draw' | 'raffle', message: string) {
+    try {
+      onChange(await enterContest(contest))
+      onNotify(message)
+    } catch (error) {
+      onNotify((error as Error).message)
+    }
+  }
 
   async function copyCode() {
     try {
@@ -37,10 +60,13 @@ export function PerksRow({ onNotify, onBrowseDeals }: { onNotify: (message: stri
             <span className="rounded bg-stage px-1.5 py-0.5">{pad(left.seconds)}s</span>
           </p>
           <div className="mt-auto pt-5">
-            <PillButton tone="red" disabled={drawEntered} onClick={() => { setDrawEntered(true); onNotify('You’re in the draw. Good luck!') }}>
+            <PillButton tone="red" disabled={drawEntered} onClick={() => enter('draw', 'You’re in the draw. Good luck!')}>
               {drawEntered ? 'Entered' : 'Enter now, 1 free entry'}
             </PillButton>
-            <p className="mt-2 text-xs text-zinc-500">Every ticket you book adds 5 entries.</p>
+            <p className="mt-2 text-xs text-zinc-500">
+              {perks.draw.entries > 0 ? `You have ${perks.draw.entries} ${perks.draw.entries === 1 ? 'entry' : 'entries'} this week. ` : ''}
+              Every ticket you book adds 5 entries.
+            </p>
           </div>
         </article>
 
@@ -50,9 +76,9 @@ export function PerksRow({ onNotify, onBrowseDeals }: { onNotify: (message: stri
           <div className="relative flex flex-1 flex-col">
             <p className="text-sm font-semibold text-signal">Meet & greet, golden ticket</p>
             <h3 className="mt-3 text-xl font-bold leading-snug text-white">Meet Neon Tides backstage</h3>
-            <p className="mt-2 text-sm text-zinc-300">12 golden tickets left, for Platinum members.</p>
+            <p className="mt-2 text-sm text-zinc-300">One entry a week. Winners are picked when the draw closes.</p>
             <div className="mt-auto pt-5">
-              <PillButton tone="red" disabled={raffleEntered} onClick={() => { setRaffleEntered(true); onNotify('You’re in the photo-op raffle.') }}>
+              <PillButton tone="red" disabled={raffleEntered} onClick={() => enter('raffle', 'You’re in the photo-op raffle.')}>
                 {raffleEntered ? 'Entered' : 'Enter photo-op raffle'}
               </PillButton>
             </div>
@@ -64,7 +90,7 @@ export function PerksRow({ onNotify, onBrowseDeals }: { onNotify: (message: stri
             <p className="text-sm font-semibold text-signal">Flash offer</p>
             <p className="text-xs font-semibold text-signal">Ends Sunday</p>
           </div>
-          <h3 className="mt-3 text-xl font-bold leading-snug text-white">20% off comedy and theatre this weekend</h3>
+          <h3 className="mt-3 text-xl font-bold leading-snug text-white">{perks.offer.percentOff}% off any booking this week</h3>
           <button
             type="button"
             onClick={copyCode}

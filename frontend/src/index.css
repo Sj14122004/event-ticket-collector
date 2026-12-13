@@ -77,3 +77,22 @@
 .dashboard {
   font-family: var(--font-sans);
 }
+
+/* Light theme for the dashboard (Settings > Appearance). Same red; paper surfaces and dark ink. */
+.dashboard[data-theme='light'] {
+  --color-stage: #f4f4f5;
+  --color-surface: #ffffff;
+  --color-line: #e4e4e7;
+  --color-ink: #18181b;
+  --color-mute: #52525b;
+  color-scheme: light;
+}
+/* Headings and body copy written as white or light grey for the dark theme turn dark... */
+.dashboard[data-theme='light'] :is(.text-white, .text-zinc-300) {
+  color: var(--color-ink);
+}
+/* ...except on red fills and over photos, where white stays readable. */
+.dashboard[data-theme='light'] :is(.bg-signal, .bg-signal-deep, [class*='from-signal'], [class*='bg-black']) :is(.text-white),
+.dashboard[data-theme='light'] :is(.bg-signal, .bg-signal-deep, [class*='bg-black']).text-white {
+  color: #ffffff;
+}

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import type { Pass } from '../../../data/dashboardData'
+import type { Pass } from '../passes'
 import { navItems } from '../sections'
 import { formatTimeLeft, useCountdown } from '../useCountdown'
 import { PassQrCode } from './TicketCodes'
@@ -7,8 +7,7 @@ import { PassQrCode } from './TicketCodes'
 const itemClass = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors'
 
 /** Left navigation, with the next pass pinned at the bottom. Items without a page yet say so. */
-export function Sidebar({ nextPass, onOpenPass }: { nextPass: Pass; onOpenPass: () => void }) {
-  const left = useCountdown(nextPass.startsAt, 30_000)
+export function Sidebar({ nextPass, onOpenPass }: { nextPass?: Pass; onOpenPass: () => void }) {
   return (
     <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-line px-3 py-5 lg:flex">
       <nav aria-label="Main">
@@ -38,20 +37,23 @@ export function Sidebar({ nextPass, onOpenPass }: { nextPass: Pass; onOpenPass: 
         </ul>
       </nav>
 
-      <button
-        type="button"
-        onClick={onOpenPass}
-        className="mt-auto rounded-2xl border border-line bg-surface p-4 text-left hover:border-zinc-500"
-      >
-        <span className="block text-sm font-semibold text-ink">Next pass</span>
-        <span className="block text-sm text-mute">
-          {nextPass.venue} in {formatTimeLeft(left)}
-        </span>
-        <span className="mt-3 flex items-center justify-between rounded-xl bg-gradient-to-r from-signal-deep/70 to-signal/50 p-2.5">
-          <span className="font-display text-lg tracking-wide text-white">{nextPass.title}</span>
-          <PassQrCode code={nextPass.id} className="h-12 w-12" />
-        </span>
-      </button>
+      {nextPass && <NextPass pass={nextPass} onOpen={onOpenPass} />}
     </aside>
+  )
+}
+
+function NextPass({ pass, onOpen }: { pass: Pass; onOpen: () => void }) {
+  const left = useCountdown(pass.startsAt, 30_000)
+  return (
+    <button type="button" onClick={onOpen} className="mt-auto rounded-2xl border border-line bg-surface p-4 text-left hover:border-zinc-500">
+      <span className="block text-sm font-semibold text-ink">Next pass</span>
+      <span className="block text-sm text-mute">
+        {pass.venue} in {formatTimeLeft(left)}
+      </span>
+      <span className="mt-3 flex items-center justify-between rounded-xl bg-gradient-to-r from-signal-deep/70 to-signal/50 p-2.5">
+        <span className="font-display text-lg tracking-wide text-white">{pass.title}</span>
+        <PassQrCode code={pass.id} className="h-12 w-12" />
+      </span>
+    </button>
   )
 }

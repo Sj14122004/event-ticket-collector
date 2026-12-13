@@ -1,24 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router'
 import { useCurrentUser } from '../../components/currentUser'
-import { activePasses, recommendedEvents, type Pass } from '../../data/dashboardData'
-import { ActivePasses } from './components/ActivePasses'
-import { Hero } from './components/Hero'
+import { getRewards, getSettings, listMyBookings, type Theme } from '../../services/api'
+import { EmptyHero, Hero } from './components/Hero'
 import { PassDialog } from './components/PassDialog'
 import { PerksRow } from './components/PerksRow'
-import { Recommended } from './components/Recommended'
-import { RewardsPanel, RightRail, SquadPanel } from './components/RightRail'
+import { RewardsPanel, RightRail } from './components/RightRail'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
+import { DashboardContext, type DashboardData } from './dashboardContext'
+import { upcomingPasses, type Pass } from './passes'
+import { AnalyticsSection } from './sections/AnalyticsSection'
+import { DiscoverSection } from './sections/DiscoverSection'
+import { SavedSection } from './sections/SavedSection'
+import { SettingsSection } from './sections/SettingsSection'
+import { SquadSection } from './sections/SquadSection'
+import { TicketsSection } from './sections/TicketsSection'
 import { dashboardPath, isSectionId, navItems, type SectionId } from './sections'
+import { useLoad } from './useLoad'
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0]
 const NOTICE_MS = 3500
 
+/** "dark" or "light": "system" follows the device. */
+function useResolvedTheme(theme: Theme = 'dark'): 'dark' | 'light' {
+  const query = '(prefers-color-scheme: light)'
+  const [deviceLight, setDeviceLight] = useState(() => window.matchMedia?.(query).matches ?? false)
+  useEffect(() => {
+    const media = window.matchMedia?.(query)
+    if (!media) return
+    const onChange = () => setDeviceLight(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+  return theme === 'system' ? (deviceLight ? 'light' : 'dark') : theme
+}
+
 /**
  * Where people land after logging in (only reachable signed in, see RequireAuth). Each sidebar
- * option is its own page at /dashboard/<section>. Content is sample data until the events and
- * bookings APIs exist.
+ * option is its own page at /dashboard/<section>, all on the live API.
  */
 export default function DashboardPage() {
   const user = useCurrentUser()
@@ -27,7 +47,32 @@ export default function DashboardPage() {
   const [search, setSearch] = useState('')
   const [openPass, setOpenPass] = useState<Pass | null>(null)
   const [notice, setNotice] = useState('')
-  const [tonight] = activePasses
+  const [bellKey, setBellKey] = useState(0)
+
+  const bookings = useLoad(listMyBookings)
+  const settings = useLoad(getSettings)
+  const rewards = useLoad(getRewards)
+  const theme = useResolvedTheme(settings.data?.theme)
+
+  const notify = useCallback((message: string) => {
+    setNotice(message)
+    // Most actions that deserve a message can also add a notification.
+    setBellKey((key) => key + 1)
+  }, [])
+
+  const data: DashboardData = useMemo(
+    () => ({
+      bookings,
+      settings,
+      rewards,
+      notify,
+      refreshAfterBooking: () => {
+        bookings.reload()
+        rewards.reload()
+      },
+    }),
+    [bookings, settings, rewards, notify],
+  )
 
   useEffect(() => {
     if (!notice) return
@@ -36,6 +81,10 @@ export default function DashboardPage() {
   }, [notice])
 
   if (!isSectionId(section)) return <Navigate to="/dashboard" replace />
+
+  const passes = upcomingPasses(bookings.data)
+  const next = passes[0]
+  const discover = () => navigate(dashboardPath('discover'))
 
   // Searching shows the results on the Discover page.
   function handleSearch(value: string) {
@@ -49,15 +98,21 @@ export default function DashboardPage() {
         return (
           <>
             <h1 className="mb-4 text-lg font-semibold text-zinc-300">Welcome back, {firstName(user.name)}</h1>
-            <Hero firstName={firstName(user.name)} pass={tonight} onOpenPass={() => setOpenPass(tonight)} onNotify={setNotice} />
+            {next ? (
+              <Hero firstName={firstName(user.name)} pass={next} onOpenPass={() => setOpenPass(next)} onNotify={setNotice} />
+            ) : bookings.data ? (
+              <EmptyHero firstName={firstName(user.name)} onDiscover={discover} />
+            ) : null}
           </>
         )
       case 'discover':
-        return <Recommended events={recommendedEvents} search={search} onClearSearch={() => setSearch('')} />
+        return <DiscoverSection search={search} onClearSearch={() => setSearch('')} />
       case 'tickets':
-        return <ActivePasses passes={activePasses} onOpen={setOpenPass} />
+        return <TicketsSection onOpen={setOpenPass} onDiscover={discover} />
+      case 'saved':
+        return <SavedSection onDiscover={discover} />
       case 'perks':
-        return <PerksRow onNotify={setNotice} onBrowseDeals={() => navigate(dashboardPath('discover'))} />
+        return <PerksRow onNotify={notify} onBrowseDeals={discover} />
       case 'rewards':
         return (
           <div className="max-w-xl">
@@ -65,58 +120,63 @@ export default function DashboardPage() {
           </div>
         )
       case 'squad':
-        return (
-          <div className="max-w-xl">
-            <SquadPanel onNotify={setNotice} />
-          </div>
-        )
+        return <SquadSection />
+      case 'analytics':
+        return <AnalyticsSection onDiscover={discover} />
+      case 'settings':
+        return <SettingsSection />
     }
   }
 
+  // Squad, analytics and settings use the full width.
+  const wide = section === 'squad' || section === 'analytics' || section === 'settings'
+
   return (
-    <div className="dashboard min-h-screen bg-stage text-ink">
-      <TopBar user={user} search={search} onSearch={handleSearch} onNotify={setNotice} />
+    <DashboardContext.Provider value={data}>
+      <div className="dashboard min-h-screen bg-stage text-ink" data-theme={theme}>
+        <TopBar user={user} search={search} onSearch={handleSearch} bellKey={bellKey} />
 
-      {/* Below 1024px there is no sidebar: the same options scroll sideways under the top bar. */}
-      <nav aria-label="Dashboard" className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2.5 lg:hidden">
-        {navItems
-          .filter((item) => item.to)
-          .map((item) => (
-            <NavLink
-              key={item.label}
-              to={item.to as string}
-              end
-              className={({ isActive }) =>
-                `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${isActive ? 'bg-signal text-white' : 'border border-line text-mute hover:text-ink'}`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-      </nav>
+        {/* Below 1024px there is no sidebar: the same options scroll sideways under the top bar. */}
+        <nav aria-label="Dashboard" className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2.5 lg:hidden">
+          {navItems
+            .filter((item) => item.to)
+            .map((item) => (
+              <NavLink
+                key={item.label}
+                to={item.to as string}
+                end
+                className={({ isActive }) =>
+                  `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${isActive ? 'bg-signal text-white' : 'border border-line text-mute hover:text-ink'}`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+        </nav>
 
-      <div className="flex">
-        <Sidebar nextPass={tonight} onOpenPass={() => setOpenPass(tonight)} />
-        <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
-          <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
-            <div key={section} className="step-in-forward min-w-0">
-              {section !== '' && <h1 className="sr-only">{navItems.find((item) => item.to === dashboardPath(section))?.label}</h1>}
-              {renderSection(section)}
+        <div className="flex">
+          <Sidebar nextPass={next} onOpenPass={() => next && setOpenPass(next)} />
+          <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
+            <div className={`grid gap-8 ${wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_300px]'}`}>
+              <div key={section} className="step-in-forward min-w-0">
+                {section !== '' && <h1 className="sr-only">{navItems.find((item) => item.to === dashboardPath(section))?.label}</h1>}
+                {renderSection(section)}
+              </div>
+              {!wide && <RightRail pass={next} onOpenPass={() => next && setOpenPass(next)} hide={section} />}
             </div>
-            <RightRail pass={tonight} onOpenPass={() => setOpenPass(tonight)} onNotify={setNotice} hide={section} />
-          </div>
-        </main>
+          </main>
+        </div>
+
+        {openPass && <PassDialog pass={openPass} onClose={() => setOpenPass(null)} />}
+
+        <p
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-line bg-line px-4 py-2.5 text-sm text-ink shadow-lg transition-opacity ${notice ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        >
+          {notice}
+        </p>
       </div>
-
-      {openPass && <PassDialog pass={openPass} onClose={() => setOpenPass(null)} />}
-
-      <p
-        role="status"
-        aria-live="polite"
-        className={`fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-line bg-line px-4 py-2.5 text-sm text-ink shadow-lg transition-opacity ${notice ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-      >
-        {notice}
-      </p>
-    </div>
+    </DashboardContext.Provider>
   )
 }

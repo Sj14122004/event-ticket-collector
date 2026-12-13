@@ -1,4 +1,4 @@
-import type { Pass } from '../../../data/dashboardData'
+import type { Pass } from '../passes'
 import { formatTimeLeft, useCountdown } from '../useCountdown'
 import { QrIcon, StarIcon } from './Icons'
 import { PillButton } from './Panel'
@@ -6,7 +6,7 @@ import { PassBarcode } from './TicketCodes'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
-function PassCard({ pass, onOpen }: { pass: Pass; onOpen: () => void }) {
+function PassCard({ pass, onOpen, onCancel }: { pass: Pass; onOpen: () => void; onCancel: () => void }) {
   const left = useCountdown(pass.startsAt, 30_000)
   const soon = left.days === 0
   return (
@@ -38,21 +38,41 @@ function PassCard({ pass, onOpen }: { pass: Pass; onOpen: () => void }) {
           <QrIcon className="h-4 w-4" />
           Scan QR
         </PillButton>
+        <button type="button" onClick={onCancel} className="text-xs font-semibold text-mute underline-offset-4 hover:text-signal hover:underline">
+          Cancel booking
+        </button>
       </div>
     </article>
   )
 }
 
+interface ActivePassesProps {
+  passes: Pass[]
+  onOpen: (pass: Pass) => void
+  onCancel: (pass: Pass) => void
+  onDiscover: () => void
+}
+
 /** Booked tickets for upcoming events, soonest first. */
-export function ActivePasses({ passes, onOpen }: { passes: Pass[]; onOpen: (pass: Pass) => void }) {
+export function ActivePasses({ passes, onOpen, onCancel, onDiscover }: ActivePassesProps) {
   return (
     <section id="passes" aria-labelledby="passes-heading" className="scroll-mt-20">
       <h2 id="passes-heading" className="text-xl font-bold text-white">Your active passes</h2>
-      <div className="mt-4 grid gap-4 2xl:grid-cols-2">
-        {passes.map((pass) => (
-          <PassCard key={pass.id} pass={pass} onOpen={() => onOpen(pass)} />
-        ))}
-      </div>
+      {passes.length === 0 ? (
+        <p className="mt-4 rounded-2xl border border-line bg-surface p-6 text-mute">
+          No upcoming tickets.{' '}
+          <button type="button" onClick={onDiscover} className="font-semibold text-signal underline-offset-4 hover:underline">
+            Find an event
+          </button>{' '}
+          to book one.
+        </p>
+      ) : (
+        <div className="mt-4 grid gap-4 2xl:grid-cols-2">
+          {passes.map((pass) => (
+            <PassCard key={pass.id} pass={pass} onOpen={() => onOpen(pass)} onCancel={() => onCancel(pass)} />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

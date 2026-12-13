@@ -1,7 +1,9 @@
 import { Link } from 'react-router'
-import { loyalty, userCity } from '../../../data/dashboardData'
 import type { AuthUser } from '../../../services/authService'
-import { BellIcon, PinIcon, SearchIcon } from './Icons'
+import { useDashboard } from '../dashboardContext'
+import { CityPicker } from './CityPicker'
+import { SearchIcon } from './Icons'
+import { NotificationBell } from './NotificationBell'
 
 const initials = (name: string) =>
   name
@@ -15,11 +17,13 @@ interface TopBarProps {
   user: AuthUser
   search: string
   onSearch: (value: string) => void
-  onNotify: (message: string) => void
+  /** Changes when something happened that may have added a notification. */
+  bellKey: number
 }
 
-/** Logo, search (filters "Recommended for you"), location, notifications and the account. */
-export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
+/** Logo, search (shows results on Discover), city, notifications and the account. */
+export function TopBar({ user, search, onSearch, bellKey }: TopBarProps) {
+  const tier = useDashboard().rewards.data?.tier
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-stage/90 backdrop-blur">
       <div className="flex h-16 items-center gap-4 px-4 lg:pl-0 lg:pr-6">
@@ -44,25 +48,15 @@ export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
 
 
         <div className="ml-auto flex items-center gap-2.5">
-          <span className="hidden items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink lg:flex">
-            <PinIcon className="h-4 w-4 text-mute" />
-            {userCity}
-          </span>
-          <button
-            type="button"
-            onClick={() => onNotify('You’re all caught up. No new notifications.')}
-            className="relative grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface text-zinc-300 hover:text-white"
-            aria-label="Notifications"
-          >
-            <BellIcon />
-          </button>
-          <Link to="/account" className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 hover:bg-surface" aria-label={`Account settings for ${user.name}`}>
+          <CityPicker />
+          <NotificationBell refreshKey={bellKey} />
+          <Link to="/dashboard/settings" className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 hover:bg-surface" aria-label={`Account settings for ${user.name}`}>
             <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-signal to-signal-deep text-sm font-bold text-white" aria-hidden="true">
               {initials(user.name)}
             </span>
             <span className="hidden text-left leading-tight sm:block">
               <span className="block text-sm font-semibold text-ink">{user.name}</span>
-              <span className="mt-0.5 inline-block rounded bg-signal px-1.5 text-[11px] font-bold text-zinc-950">{loyalty.tier} member</span>
+              {tier && <span className="mt-0.5 inline-block rounded bg-signal px-1.5 text-[11px] font-bold text-white">{tier} member</span>}
             </span>
           </Link>
         </div>
