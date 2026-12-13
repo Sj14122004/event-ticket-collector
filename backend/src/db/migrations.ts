@@ -255,4 +255,11 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    name: '013_default_theme_dark',
+    sql: `
+      -- Encore is black and red by default; "system" and "light" stay a choice in Settings.
+      ALTER TABLE users ALTER COLUMN theme SET DEFAULT 'dark';
+    `,
+  },
 ]
