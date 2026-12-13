@@ -273,4 +273,38 @@ export const migrations: Migration[] = [
       CREATE INDEX bookings_pending_idx ON bookings (event_id, expires_at) WHERE status = 'pending';
     `,
   },
+  {
+    name: '015_seed_more_events',
+    sql: `
+      -- More sample events, so every city has something in each week of the next two months. 7:30 pm India time.
+      INSERT INTO events (code, name, description, category, venue_id, starts_at, price, seats_total, seats_available)
+      SELECT s.code, s.name, s.description, s.category, v.id,
+             (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') + make_interval(days => s.days) + interval '19 hours 30 minutes') AT TIME ZONE 'Asia/Kolkata',
+             s.price, s.seats, s.seats
+      FROM (VALUES
+        ('SUNSET-SAX', 'Sunset Sax Sessions', 'Smooth jazz and soul as the sun goes down over the bay.', 'concert', 'The Cellar Club', 10, 799, 120),
+        ('TIDEWATER', 'The Tidewater Letters', 'A two-hander about a lighthouse keeper and the letters that kept her going.', 'theatre', 'Royal Crescent Theatre', 14, 899, 400),
+        ('PIXEL-ARCADE', 'Pixel Arcade Showdown', 'Fighting-game and racing tournaments, with open play between rounds.', 'esports', 'Northgate Arena', 18, 699, 2500),
+        ('COASTLINE-FEST', 'Coastline Food and Music Festival', 'Street food from the coast, three stages and a late-night DJ set.', 'festival', 'Harbour Dome', 30, 1499, 3000),
+        ('INK-AND-LIGHT', 'Ink and Light: Modern Calligraphy', 'Large-scale calligraphy and light installations, with live demos at weekends.', 'exhibition', 'Lumen Gallery', 6, 199, 300),
+        ('CAPITAL-COMEDY', 'Capital Comedy Night', 'Six comics, one long night of stand-up.', 'comedy', 'Capital Grounds', 11, 599, 800),
+        ('WINTER-SKY', 'Winter Sky Indie Festival', 'Indie bands under the open winter sky, with food trucks and a bonfire.', 'festival', 'Riverside Fields', 22, 1799, 4000),
+        ('AI-BUILDERS', 'AI Builders Meetup', 'Talks and demos from people shipping AI products, then open networking.', 'conference', 'Capital Grounds', 27, 1499, 700),
+        ('RIVERSIDE-T20', 'Riverside T20 Cup Final', 'The two best club sides of the season meet under lights.', 'sports', 'Riverside Fields', 35, 450, 6000),
+        ('LOFT-STANDUP', 'Loft Stand-up Thursdays', 'A tight hour of new material in the city''s smallest room.', 'comedy', 'The Loft', 4, 349, 150),
+        ('FOUNDERS-EXPO', 'Founders Expo', 'Two hundred young companies show what they are building.', 'exhibition', 'Whitefield Convention Hall', 12, 499, 1500),
+        ('CITY-HOOPS', 'City Hoops Showcase', 'An all-star basketball night with a three-point contest at half-time.', 'sports', 'Garden City Arena', 16, 650, 5000),
+        ('CANDLELIGHT-STRINGS', 'Chamber Strings by Candlelight', 'A string quartet plays film scores and classics by candlelight.', 'concert', 'The Loft', 24, 999, 120),
+        ('RAGAS-STARS', 'Ragas Under the Stars', 'An open-air evening of classical Indian music.', 'concert', 'Deccan Amphitheatre', 5, 699, 800),
+        ('IMPROV-JAM', 'Improv Jam Night', 'Made up on the spot from the audience''s suggestions.', 'comedy', 'Koregaon Comedy House', 9, 299, 150),
+        ('PAPER-KITES', 'Paper Kites', 'A family drama about three sisters and one summer.', 'theatre', 'Deccan Amphitheatre', 19, 599, 600),
+        ('CAMPUS-CLASH', 'Campus Esports Clash', 'College teams compete for the city title.', 'esports', 'Deccan Amphitheatre', 28, 399, 1000),
+        ('DECCAN-BOOK-FAIR', 'Deccan Book and Art Fair', 'Publishers, illustrators and readings all day.', 'exhibition', 'Deccan Amphitheatre', 40, 99, 2000),
+        ('GHATS-FEST', 'Western Ghats Music Festival', 'Two days of rock, folk and electronic music.', 'festival', 'Deccan Amphitheatre', 55, 2499, 3000),
+        ('STAND-UP-SHOWCASE', 'Koregaon Stand-up Showcase', 'Headliners from across the country in one line-up.', 'comedy', 'Koregaon Comedy House', 33, 699, 150)
+      ) AS s(code, name, description, category, venue, days, price, seats)
+      JOIN venues v ON v.name = s.venue
+      ON CONFLICT DO NOTHING;
+    `,
+  },
 ]
