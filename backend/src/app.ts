@@ -4,6 +4,8 @@ import cors from 'cors'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
+import type { AssistantService } from './modules/assistant/assistantService'
+import { buildAssistantRouter } from './modules/assistant/assistantRoutes'
 import type { AuthService } from './modules/auth/authService'
 import { buildAuthRouter } from './modules/auth/authRoutes'
 import { buildPasskeyRouter } from './modules/auth/passkeyRoutes'
@@ -46,6 +48,7 @@ export interface AppDependencies {
   settingsService?: SettingsService
   notifications?: PgNotificationRepository
   insightsService?: InsightsService
+  assistantService?: AssistantService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -102,6 +105,9 @@ export function createApp(deps: AppDependencies) {
   const writeLimiter = limiter(windowMs, deps.rateLimits.writeRequests ?? apiRequests)
   if (deps.settingsService) {
     app.use('/api/me', buildSettingsRouter({ settingsService: deps.settingsService, tokens: deps.tokens, writeLimiter, credentialLimiter }))
+  }
+  if (deps.assistantService) {
+    app.use('/api/assistant', buildAssistantRouter({ assistantService: deps.assistantService, tokens: deps.tokens, writeLimiter }))
   }
   if (deps.eventService) app.use('/api', buildEventRouter({ eventService: deps.eventService, tokens: deps.tokens, writeLimiter }))
   if (deps.notifications) {

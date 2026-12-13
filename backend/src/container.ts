@@ -15,6 +15,7 @@ import { PgPasskeyRepository } from './modules/auth/postgres/pgPasskeyRepository
 import { PgUserRepository } from './modules/auth/postgres/pgUserRepository'
 import { PgWebAuthnChallengeRepository } from './modules/auth/postgres/pgWebAuthnChallengeRepository'
 import { JwtTokenService } from './modules/auth/tokenService'
+import { AssistantService } from './modules/assistant/assistantService'
 import { BookingService } from './modules/bookings/bookingService'
 import { PgBookingRepository } from './modules/bookings/pgBookingRepository'
 import { InsightsService } from './modules/insights/insightsService'
@@ -75,15 +76,27 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
   const eventService = new EventService({ events: new PgEventRepository(pool), venues })
   const settingsService = new SettingsService({ pool, users, venues, hasher, notifier: notifications })
 
+  const insightsService = new InsightsService({ pool })
+  const bookingService = new BookingService({ bookings: new PgBookingRepository(pool), notifier: notifications })
+  const assistantService = new AssistantService({
+    sources: {
+      searchEvents: (viewer, filters) => eventService.search(viewer, filters),
+      myBookings: (viewer) => bookingService.listMine(viewer),
+      rewards: (userId) => insightsService.rewards(userId),
+      cities: () => eventService.cities(),
+    },
+  })
+
   return createApp({
     authService,
     passkeyService,
     eventService,
     settingsService,
     notifications,
-    insightsService: new InsightsService({ pool }),
+    insightsService,
+    assistantService,
     splitService: new SplitService({ splits: new PgSplitRepository(pool), notifier: notifications }),
-    bookingService: new BookingService({ bookings: new PgBookingRepository(pool), notifier: notifications }),
+    bookingService,
     tokens,
     corsOrigin: config.corsOrigins,
     rateLimits: config.rateLimits,
