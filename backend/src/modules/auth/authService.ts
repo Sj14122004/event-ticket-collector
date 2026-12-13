@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { CaptchaVerifier } from './captchaVerifier'
 import type { EmailSender } from './emailSender'
+import type { GoogleSignIn } from './googleSignIn'
 import type { PasswordHasher } from './passwordHasher'
 import type {
   LoginFailureRepository,
@@ -11,7 +12,14 @@ import type {
   UserRepository,
 } from './repositories'
 import type { TokenService } from './tokenService'
-import { CaptchaRequiredError, InvalidCredentialsError, InvalidTokenError, UnauthorizedError } from '../../shared/errors'
+import {
+  CaptchaRequiredError,
+  EmailTakenError,
+  GoogleSignInError,
+  InvalidCredentialsError,
+  InvalidTokenError,
+  UnauthorizedError,
+} from '../../shared/errors'
 
 /** Failed logins (per email, recent) after which a human check is required. */
 export const CAPTCHA_AFTER_FAILED_LOGINS = 3
@@ -26,6 +34,7 @@ export interface AuthServiceDependencies {
   tokens: TokenService
   captcha: CaptchaVerifier
   emails: EmailSender
+  google: GoogleSignIn
   /** Public URL of the frontend, used to build links in emails. */
   appUrl: string
   now?: () => Date
@@ -34,6 +43,11 @@ export interface AuthServiceDependencies {
 export interface AuthResult {
   token: string
   user: PublicUser
+}
+
+export interface GoogleAuthResult extends AuthResult {
+  /** True when this sign-in created the account. */
+  isNewAccount: boolean
 }
 
 export interface RegisterInput {
@@ -71,7 +85,7 @@ const firstName = (name: string) => name.split(/\s+/)[0]
 
 const toPublicUser = ({ id, name, email, role }: User): PublicUser => ({ id, name, email, role })
 
-/** Business rules for accounts: sign up, log in, magic links and password resets. */
+/** Business rules for accounts: sign up, log in, Google sign-in, magic links and password resets. */
 export class AuthService {
   private readonly deps: AuthServiceDependencies
   /** A real hash to check against when the email is unknown, so both cases take the same time. */
@@ -115,6 +129,30 @@ export class AuthService {
     return this.signIn(user, rememberMe)
   }
 
+  /**
+   * Signs in with the one-time code from Google's popup: logs into the account already tied to
+   * that Google login, or the account with the same email, or creates a new account.
+   */
+  async continueWithGoogle(code: string, { rememberMe = false } = {}): Promise<GoogleAuthResult> {
+    const profile = await this.deps.google.exchangeCode(code)
+    // Only an email Google has verified proves who owns it.
+    if (!profile.emailVerified) throw new GoogleSignInError()
+    const email = normaliseEmail(profile.email)
+
+    const existing = await this.findAccountForGoogle(profile.googleId, email)
+    if (existing) return { ...this.signIn(existing, rememberMe), isNewAccount: false }
+
+    try {
+      const created = await this.deps.users.create({ name: profile.name, email, passwordHash: null, googleId: profile.googleId })
+      return { ...this.signIn(created, rememberMe), isNewAccount: true }
+    } catch (error) {
+      // Two first sign-ins at the same moment: the other one created the account, so use it.
+      const createdMeanwhile = error instanceof EmailTakenError ? await this.findAccountForGoogle(profile.googleId, email) : null
+      if (!createdMeanwhile) throw error
+      return { ...this.signIn(createdMeanwhile, rememberMe), isNewAccount: false }
+    }
+  }
+
   /** Emails a one-time sign-in link. Unknown emails get nothing, and the caller cannot tell. */
   async requestMagicLink(email: string): Promise<void> {
     await this.emailOneTimeLink(email, {
@@ -154,6 +192,21 @@ export class AuthService {
     const user = await this.deps.users.findById(userId)
     if (!user) throw new UnauthorizedError()
     return toPublicUser(user)
+  }
+
+  /** The account for a Google login; the first time, that is the account with the same email, now linked. */
+  private async findAccountForGoogle(googleId: string, email: string): Promise<User | null> {
+    const { users } = this.deps
+    const linked = await users.findByGoogleId(googleId)
+    if (linked) return linked
+
+    const sameEmail = await users.findByEmail(email)
+    if (!sameEmail) return null
+    if (sameEmail.googleId) throw new EmailTakenError() // tied to a different Google account
+    // Google has proved this person owns the email. Sign-up never verifies emails, so whoever set
+    // the account's password may not be them: linking removes the password (they can set a new
+    // one with "Forgot password?"). This stops anyone pre-registering someone else's email.
+    return users.linkGoogleAccount(sameEmail.id, googleId)
   }
 
   /** Creates a single-use token for a registered email and emails it as a link. */

@@ -5,6 +5,7 @@ import { checkDatabase } from './db/pool'
 import { AuthService } from './modules/auth/authService'
 import { PlaceholderCaptchaVerifier, TurnstileCaptchaVerifier, type CaptchaVerifier } from './modules/auth/captchaVerifier'
 import { ConsoleEmailSender, type EmailSender } from './modules/auth/emailSender'
+import { UnconfiguredGoogleSignIn } from './modules/auth/googleSignIn'
 import { ScryptPasswordHasher } from './modules/auth/passwordHasher'
 import { PgLoginFailureRepository } from './modules/auth/postgres/pgLoginFailureRepository'
 import { PgOneTimeTokenRepository } from './modules/auth/postgres/pgOneTimeTokenRepository'
@@ -33,6 +34,7 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     tokens,
     captcha,
     emails: emails ?? new ConsoleEmailSender(),
+    google: new UnconfiguredGoogleSignIn(),
     appUrl: config.appUrl,
   })
 

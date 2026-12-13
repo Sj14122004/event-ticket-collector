@@ -58,6 +58,18 @@ export class NotFoundError extends AppError {
   }
 }
 
+export class GoogleSignInError extends AppError {
+  constructor() {
+    super(401, 'GOOGLE_SIGN_IN_FAILED', 'Google sign-in did not go through. Try again or use your email.')
+  }
+}
+
+export class GoogleSignInUnavailableError extends AppError {
+  constructor() {
+    super(503, 'GOOGLE_SIGN_IN_UNAVAILABLE', 'Google sign-in is not set up yet. Use your email for now.')
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor() {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')
