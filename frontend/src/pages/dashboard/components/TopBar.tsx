@@ -3,13 +3,6 @@ import { loyalty, userCity } from '../../../data/dashboardData'
 import type { AuthUser } from '../../../services/authService'
 import { BellIcon, FlameIcon, PinIcon, SearchIcon } from './Icons'
 
-const sections = [
-  { label: 'Explore', href: '#recommended' },
-  { label: 'My passes', href: '#passes' },
-  { label: 'Live perks', href: '#perks' },
-  { label: 'Rewards', href: '#rewards' },
-]
-
 const initials = (name: string) =>
   name
     .trim()
@@ -25,7 +18,7 @@ interface TopBarProps {
   onNotify: (message: string) => void
 }
 
-/** Logo, search (filters "Recommended for you"), jump links, location, streak and the account. */
+/** Logo, search (filters "Recommended for you"), location, streak and the account. */
 export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-stage/90 backdrop-blur">
@@ -37,7 +30,7 @@ export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
           <span className="font-display text-2xl tracking-wide text-ink">ENCORE</span>
         </Link>
 
-        <label className="relative ml-2 hidden w-full max-w-xs md:block">
+        <label className="relative ml-2 hidden w-full max-w-2xl flex-1 md:block">
           <span className="sr-only">Search events</span>
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <input
@@ -49,13 +42,6 @@ export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
           />
         </label>
 
-        <nav aria-label="Dashboard sections" className="hidden items-center gap-5 xl:flex">
-          {sections.map((section) => (
-            <a key={section.href} href={section.href} className="text-sm font-medium text-mute hover:text-ink">
-              {section.label}
-            </a>
-          ))}
-        </nav>
 
         <div className="ml-auto flex items-center gap-2.5">
           <span className="hidden items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink lg:flex">
