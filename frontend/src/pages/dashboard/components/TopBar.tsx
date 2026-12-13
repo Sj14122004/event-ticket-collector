@@ -22,15 +22,15 @@ interface TopBarProps {
 export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-stage/90 backdrop-blur">
-      <div className="flex h-16 items-center gap-4 px-4 lg:px-6">
-        <Link to="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Encore dashboard">
+      <div className="flex h-16 items-center gap-4 px-4 lg:pl-0 lg:pr-6">
+        <Link to="/dashboard" className="flex shrink-0 items-center gap-2 lg:w-60 lg:px-6" aria-label="Encore dashboard">
           <span className="grid h-7 w-7 place-items-center rounded-md bg-signal" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-stage" />
           </span>
           <span className="font-display text-2xl tracking-wide text-ink">ENCORE</span>
         </Link>
 
-        <label className="relative ml-2 hidden min-w-0 flex-1 md:block">
+        <label className="relative ml-2 hidden min-w-0 flex-1 md:block lg:ml-4">
           <span className="sr-only">Search events</span>
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <input
