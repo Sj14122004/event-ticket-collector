@@ -1,8 +1,17 @@
+import { Navigate, Route, Routes } from 'react-router'
 import HomePage from './pages/home/HomePage'
+import AuthPage from './pages/auth/AuthPage'
 
-/** The app currently has a single page: the home page that describes Encore. */
+/** Top-level routes. "/" is the home page; successful login or sign-up redirects there. */
 function App() {
-  return <HomePage />
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<AuthPage key="login" initialMode="login" />} />
+      <Route path="/signup" element={<AuthPage key="signup" initialMode="signup" />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
 }
 
 export default App
