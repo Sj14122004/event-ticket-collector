@@ -37,6 +37,19 @@ Service names are first come, first served. If either service's address isn't th
 `FRONTEND_URL` also sets the API's CORS origin, the links in emails, and the passkey domain
 (`RP_ID`). Passkeys saved under one address stop working if the address changes.
 
+## Deploying the web app as a Docker service instead
+
+If you made the web app a **Web Service** from `frontend/Dockerfile` rather than a static site:
+
+1. On the web app service, set `API_UPSTREAM` to the API's address, e.g.
+   `https://encore-api-sj14.onrender.com` (no trailing slash). Without it, the container stops
+   with a message saying so.
+2. Optionally, set `VITE_TURNSTILE_SITE_KEY` and `VITE_GOOGLE_CLIENT_ID` as **build** arguments.
+3. On the API, set `FRONTEND_URL` to the web app's address.
+
+nginx in that image forwards `/api` to `API_UPSTREAM`, so cookies work the same way as with the
+static site's rewrite.
+
 ## Google sign-in
 
 In Google Cloud Console, add the web app's address (e.g. `https://encore-web-sj14.onrender.com`) as an

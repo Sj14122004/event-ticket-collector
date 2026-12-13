@@ -16,7 +16,11 @@ RUN npm run build
 
 # ---- runtime: nginx serves the app and forwards /api to the backend ----
 FROM nginxinc/nginx-unprivileged:1.29-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Where /api goes (required) and the port to serve on (Render sets PORT itself).
+ENV API_UPSTREAM="" \
+    PORT=8080
+COPY --chown=101:101 nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
+COPY --chmod=755 docker-check-upstream.sh /docker-entrypoint.d/05-check-upstream.sh
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=3s --retries=5 CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1
+HEALTHCHECK --interval=10s --timeout=3s --retries=5 CMD wget -qO- "http://127.0.0.1:${PORT}/" >/dev/null || exit 1

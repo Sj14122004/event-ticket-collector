@@ -60,6 +60,8 @@ services:
         VITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
     image: encore-frontend
     restart: unless-stopped
+    environment:
+      API_UPSTREAM: http://backend:4000
     depends_on:
       backend:
         condition: service_healthy
