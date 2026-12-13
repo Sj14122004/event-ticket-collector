@@ -1,6 +1,8 @@
 import { loadConfig } from '../../src/config/env'
 
 const SECRET = 'a-jwt-secret-that-is-definitely-32-chars-long'
+/** Production settings that pass every check except the human check, which each test adds or leaves out. */
+const PRODUCTION = { NODE_ENV: 'production', JWT_SECRET: SECRET, RP_ID: 'encore.example', RP_ORIGIN: 'https://encore.example' }
 
 describe('loadConfig', () => {
   it('reads every setting from the environment', () => {
@@ -24,6 +26,9 @@ describe('loadConfig', () => {
       RATE_LIMIT_API: '300',
       GOOGLE_CLIENT_ID: 'client-id.apps.googleusercontent.com',
       GOOGLE_CLIENT_SECRET: 'google-secret',
+      RP_ID: 'encore.example',
+      RP_ORIGIN: 'https://encore.example, https://www.encore.example',
+      RP_NAME: 'Encore Tickets',
     })
 
     expect(config).toEqual({
@@ -39,6 +44,7 @@ describe('loadConfig', () => {
       turnstileSecretKey: undefined,
       google: { clientId: 'client-id.apps.googleusercontent.com', clientSecret: 'google-secret' },
       sessionCookie: { secure: false },
+      relyingParty: { id: 'encore.example', name: 'Encore Tickets', origins: ['https://encore.example', 'https://www.encore.example'] },
     })
   })
 
@@ -52,6 +58,7 @@ describe('loadConfig', () => {
       webConcurrency: 1,
       trustProxy: false,
       rateLimits: { windowMs: 60000, authRequests: 20, apiRequests: 600 },
+      relyingParty: { id: 'localhost', name: 'Encore', origins: ['http://localhost:5173'] },
     })
   })
 
@@ -75,13 +82,33 @@ describe('loadConfig', () => {
   })
 
   it('marks the session cookie Secure in production, where the site runs on HTTPS', () => {
-    const production = loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: 'key', RP_ID: 'encore.example', RP_ORIGIN: 'https://encore.example' })
+    const production = loadConfig({ ...PRODUCTION, TURNSTILE_SECRET_KEY: 'key' })
     expect(production.sessionCookie).toEqual({ secure: true })
   })
 
   it('refuses to run in production with the placeholder human check', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET })).toThrow(/TURNSTILE_SECRET_KEY/)
-    expect(() => loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: ' ' })).toThrow(/TURNSTILE_SECRET_KEY/)
-    expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: 'key' }).env).toBe('production')
+    expect(() => loadConfig(PRODUCTION)).toThrow(/TURNSTILE_SECRET_KEY/)
+    expect(() => loadConfig({ ...PRODUCTION, TURNSTILE_SECRET_KEY: ' ' })).toThrow(/TURNSTILE_SECRET_KEY/)
+    expect(loadConfig({ ...PRODUCTION, TURNSTILE_SECRET_KEY: 'key' }).env).toBe('production')
+  })
+
+  it('wants the passkey RP ID as a bare domain', () => {
+    expect(() => loadConfig({ JWT_SECRET: SECRET, RP_ID: 'https://encore.example' })).toThrow(/RP_ID/)
+    expect(() => loadConfig({ JWT_SECRET: SECRET, RP_ID: 'encore.example:443' })).toThrow(/RP_ID/)
+  })
+
+  it('only accepts passkey origins on the RP ID or its subdomains', () => {
+    const onDomain = { JWT_SECRET: SECRET, RP_ID: 'encore.example' }
+    expect(loadConfig({ ...onDomain, RP_ORIGIN: 'https://tickets.encore.example' }).relyingParty.origins).toEqual(['https://tickets.encore.example'])
+    expect(() => loadConfig({ ...onDomain, RP_ORIGIN: 'https://encore-example.evil' })).toThrow(/RP_ORIGIN/)
+    expect(() => loadConfig({ ...onDomain, RP_ORIGIN: 'https://notencore.example' })).toThrow(/RP_ORIGIN/)
+    expect(() => loadConfig({ ...onDomain, RP_ORIGIN: 'https://encore.example/login' })).toThrow(/RP_ORIGIN/)
+    expect(() => loadConfig({ ...onDomain, RP_ORIGIN: 'not a url' })).toThrow(/RP_ORIGIN/)
+  })
+
+  it('refuses to run in production with localhost passkey settings or plain-HTTP origins', () => {
+    const production = { NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: 'key' }
+    expect(() => loadConfig(production)).toThrow(/RP_ID/)
+    expect(() => loadConfig({ ...production, RP_ID: 'encore.example', RP_ORIGIN: 'http://encore.example' })).toThrow(/RP_ORIGIN/)
   })
 })
