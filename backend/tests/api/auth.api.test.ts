@@ -71,6 +71,35 @@ describe('POST /api/auth/login', () => {
   })
 })
 
+describe('POST /api/auth/google', () => {
+  const ashaOnGoogle = { googleId: 'google-sub-asha', email: 'asha@example.com', emailVerified: true, name: 'Asha Rao' }
+
+  it('signs in with the code from Google and says whether the account is new', async () => {
+    const { api, google, tokens } = createTestApp()
+    google.willAccept('popup-code', ashaOnGoogle)
+
+    const res = await api.post('/api/auth/google').send({ code: 'popup-code', rememberMe: true }).expect(200)
+    expect(res.body).toEqual({
+      token: expect.any(String),
+      user: { id: expect.any(String), name: 'Asha Rao', email: 'asha@example.com', role: 'user' },
+      isNewAccount: true,
+    })
+    expect(tokens.verify(res.body.token)?.userId).toBe(res.body.user.id)
+  })
+
+  it('rejects a request without a code', async () => {
+    const { api } = createTestApp()
+    const res = await api.post('/api/auth/google').send({}).expect(400)
+    expect(res.body.error.fields).toHaveProperty('code')
+  })
+
+  it('returns 401 when Google does not accept the code', async () => {
+    const { api } = createTestApp()
+    const res = await api.post('/api/auth/google').send({ code: 'made-up-code' }).expect(401)
+    expect(res.body.error.code).toBe('GOOGLE_SIGN_IN_FAILED')
+  })
+})
+
 describe('magic links', () => {
   it('accepts a request for any valid email without saying whether it exists', async () => {
     const { api, emails } = await createTestAppWithAsha()
