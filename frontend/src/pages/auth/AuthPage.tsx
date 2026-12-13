@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { findShowcaseEvent, showcaseEvents } from '../../data/showcaseEvents'
 import { AuthCard } from './AuthCard'
 import { EventOrbit } from './orbit/EventOrbit'
@@ -13,7 +13,6 @@ const DEFAULT_TAGLINE = 'Your next unforgettable night starts here.'
 export default function AuthPage({ initialMode }: { initialMode: AuthMode }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const cardRef = useRef<HTMLDivElement>(null)
 
   const featured = findShowcaseEvent(hoveredId ?? selectedId)
   const tagline = featured ? `Your seat at ${featured.title} is waiting.` : DEFAULT_TAGLINE
@@ -29,8 +28,8 @@ export default function AuthPage({ initialMode }: { initialMode: AuthMode }) {
       />
 
       {/* The card floats above the ring; the wrapper lets the pointer through to the cards around it. */}
-      <main className="relative z-10 flex justify-center px-5 pb-12 pt-8 md:pointer-events-none md:min-h-screen md:items-center md:py-10">
-        <div ref={cardRef} className="w-full max-w-md md:pointer-events-auto">
+      <main className="relative z-10 flex justify-center px-5 pb-12 pt-8 md:pointer-events-none md:min-h-screen md:items-center md:py-4">
+        <div className="w-full max-w-md md:pointer-events-auto">
           <AuthCard initialMode={initialMode} tagline={tagline} />
         </div>
       </main>
@@ -42,7 +41,6 @@ export default function AuthPage({ initialMode }: { initialMode: AuthMode }) {
         <EventOrbit
           events={showcaseEvents}
           selectedId={selectedId}
-          safeZoneRef={cardRef}
           onHover={setHoveredId}
           onSelect={setSelectedId}
         />

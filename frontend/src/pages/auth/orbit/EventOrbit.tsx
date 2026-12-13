@@ -1,17 +1,26 @@
-import { useEffect, useLayoutEffect, useRef, type FocusEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type FocusEvent } from 'react'
 import type { ShowcaseEvent } from '../../../data/showcaseEvents'
 
 /* ---------------------------------------------------------------------------
  * Ring geometry
  * The ring is a wide ellipse, rotated so its right end sits higher than its left.
- * Cards travel clockwise: forward across the upper right, down the right side,
- * behind the lower left of the auth card, then back up through the upper left.
+ * Cards travel clockwise: down the right side, along the front (behind the bottom of
+ * the auth card), up the left side and back along the top.
+ * The front of the ring is at the bottom, so the left and right sides sit at the same
+ * depth and mirror each other: same card sizes, same gaps.
  * ------------------------------------------------------------------------- */
 
 /** In-screen rotation of the ellipse (radians). Positive lifts the right end. */
 const RING_ROTATION = (16 * Math.PI) / 180
-/** Point on the ring nearest the viewer: the upper right. Its opposite (lower left) is farthest. */
-const NEAREST_ANGLE = (-25 * Math.PI) / 180
+/** Point on the ring nearest the viewer: the bottom. Its opposite (the top) is farthest. */
+const NEAREST_ANGLE = Math.PI / 2
+/**
+ * Points sampled to measure the ring's length. Cards are spaced evenly along that length,
+ * not by angle (equal angles bunch cards up at the tight left and right ends of the ellipse).
+ * The length is counted in card sizes, so the gap between neighbours looks the same whether
+ * they sit side by side or one above the other, and whether they are near or far.
+ */
+const ARC_SAMPLES = 720
 /** Perspective strength: smaller = bigger size difference between near and far cards. */
 const PERSPECTIVE = 4.3
 /** Keeps cards at mid-depth slightly under their base size so near cards only grow a little. */
@@ -25,25 +34,22 @@ const PULSE_SECONDS = 3.6
 /** How quickly the ring turns a keyboard-focused card to the front (higher = faster). */
 const FOCUS_EASING = 4
 
-/* Sizing and the safe zone around the auth card */
+/* Sizing */
 const MIN_CARD_WIDTH = 112
 const MAX_CARD_WIDTH = 176
+/** Card width as a share of the screen: whichever of width or height gives the smaller card. */
+const CARD_WIDTH_PER_SCREEN_WIDTH = 0.115
+const CARD_WIDTH_PER_SCREEN_HEIGHT = 0.2
 const SCREEN_EDGE_GAP = 18
-const SAFE_ZONE_MARGIN = 28
-/** Fraction of a card inside the safe zone at which it has fully faded out. */
-const FADE_OVERLAP = 0.22
 
 const COS_R = Math.cos(RING_ROTATION)
 const SIN_R = Math.sin(RING_ROTATION)
 const NEAREST_SCALE = (SCALE_NORMALISER * PERSPECTIVE) / (PERSPECTIVE - 1)
+const FULL_TURN = 2 * Math.PI
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
-const smoothstep = (edge0: number, edge1: number, x: number) => {
-  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1)
-  return t * t * (3 - 2 * t)
-}
-/** Wraps an angle into (-π, π]. */
-const wrapAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
+/** Wraps a fraction of a turn into [-0.5, 0.5]: the shortest way round. */
+const wrapTurn = (turn: number) => turn - Math.round(turn)
 
 interface ProjectedPoint {
   x: number
@@ -56,8 +62,6 @@ interface ProjectedPoint {
 interface EventOrbitProps {
   events: ShowcaseEvent[]
   selectedId: string | null
-  /** The auth card: the orbit keeps a clear margin around this element. */
-  safeZoneRef: RefObject<HTMLElement | null>
   onHover: (id: string | null) => void
   onSelect: (id: string) => void
 }
@@ -69,7 +73,7 @@ interface EventOrbitProps {
  * (transforms and SVG attributes), so React never re-renders per frame. The loop only runs
  * on screens 768px and wider, and not at all with reduced motion (the ring is drawn once, still).
  */
-export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect }: EventOrbitProps) {
+export function EventOrbit({ events, selectedId, onHover, onSelect }: EventOrbitProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
@@ -95,14 +99,14 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const wideScreen = window.matchMedia('(min-width: 768px)')
     const count = events.length
-    const spacing = (2 * Math.PI) / count
 
     const points: ProjectedPoint[] = events.map(() => ({ x: 0, y: 0, depth: 0, scale: 1 }))
-    const fades = events.map(() => 1)
     const blurs = events.map(() => -1)
 
-    // Card 0 starts at the nearest point, upper right.
-    let angle = NEAREST_ANGLE
+    /** How far the ring has turned, as a fraction of its on-screen length. Card i sits at progress + i / count. */
+    let progress = 0
+    /** arcLengths[k]: distance along the ring, in card sizes, from angle 0 to angle k / ARC_SAMPLES of a turn. */
+    const arcLengths = new Float64Array(ARC_SAMPLES + 1)
     let pulseClock = 0
     let frame = 0
     let lastTime = 0
@@ -115,25 +119,78 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
     let cardWidth = MAX_CARD_WIDTH
     let cardHeight = 0
 
-    /** Fits the ring to the screen so even the nearest, largest card stays fully visible. */
+    /** Fits the ring to the screen so every card, at its own size, stays fully visible. */
     const measure = () => {
       const { width, height } = stage.getBoundingClientRect()
       centreX = width / 2
       centreY = height / 2
 
-      cardWidth = clamp(width * 0.115, MIN_CARD_WIDTH, MAX_CARD_WIDTH)
+      cardWidth = clamp(
+        Math.min(width * CARD_WIDTH_PER_SCREEN_WIDTH, height * CARD_WIDTH_PER_SCREEN_HEIGHT),
+        MIN_CARD_WIDTH,
+        MAX_CARD_WIDTH,
+      )
       for (const card of cardRefs.current) {
         if (card) card.style.width = `${cardWidth}px`
       }
       cardHeight = cardRefs.current[0]?.offsetHeight ?? cardWidth * 0.8
 
-      const parallax = 1 + DEPTH_PARALLAX
-      semiMajor = Math.max(160, (width / 2 - SCREEN_EDGE_GAP - (NEAREST_SCALE * cardWidth) / 2) / (COS_R * parallax))
-      const verticalRoom = height / 2 - SCREEN_EDGE_GAP - (cardHeight * SCALE_NORMALISER) / 2
-      const minorSquared = (verticalRoom / parallax) ** 2 - (semiMajor * SIN_R) ** 2
+      // First guess: the left and right ends are at mid-depth; the bottom is nearest and largest.
+      const roomX = width / 2 - SCREEN_EDGE_GAP
+      const roomY = height / 2 - SCREEN_EDGE_GAP
+      semiMajor = Math.max(160, (roomX - (SCALE_NORMALISER * cardWidth) / 2) / COS_R)
+      const verticalRoom = (roomY - (NEAREST_SCALE * cardHeight) / 2) / (1 + DEPTH_PARALLAX)
+      const minorSquared = verticalRoom ** 2 - (semiMajor * SIN_R) ** 2
       semiMinor = clamp(Math.sqrt(Math.max(minorSquared, 0)) / COS_R, semiMajor * 0.3, semiMajor * 0.7)
 
+      // Then shrink the whole ring until no card pokes off screen anywhere on its path.
+      for (let pass = 0; pass < 3; pass++) {
+        let overflow = 1
+        for (let k = 0; k < ARC_SAMPLES; k += 4) {
+          const point = project((k / ARC_SAMPLES) * FULL_TURN)
+          overflow = Math.max(
+            overflow,
+            (Math.abs(point.x - centreX) + (cardWidth * point.scale) / 2) / roomX,
+            (Math.abs(point.y - centreY) + (cardHeight * point.scale) / 2) / roomY,
+          )
+        }
+        if (overflow <= 1.001) break
+        semiMajor /= overflow
+        semiMinor /= overflow
+      }
+
+      measureArcLengths()
       svgRef.current?.setAttribute('viewBox', `0 0 ${width} ${height}`)
+    }
+
+    const measureArcLengths = () => {
+      let previous = project(0)
+      for (let k = 1; k <= ARC_SAMPLES; k++) {
+        const point = project((k / ARC_SAMPLES) * FULL_TURN)
+        // A step sideways is measured against the card's width, a step up or down against its height.
+        const scale = (point.scale + previous.scale) / 2
+        const step = Math.max(Math.abs(point.x - previous.x) / cardWidth, Math.abs(point.y - previous.y) / cardHeight)
+        arcLengths[k] = arcLengths[k - 1] + step / scale
+        previous = point
+      }
+    }
+
+    /**
+     * Ring angle at `turn` (a fraction of the way round, any real number), measured along the
+     * ring's length. Turn 0 is angle 0: the right end of the ring.
+     */
+    const angleAt = (turn: number) => {
+      const target = (turn - Math.floor(turn)) * arcLengths[ARC_SAMPLES]
+      let low = 0
+      let high = ARC_SAMPLES
+      while (high - low > 1) {
+        const middle = (low + high) >> 1
+        if (arcLengths[middle] <= target) low = middle
+        else high = middle
+      }
+      const segment = arcLengths[high] - arcLengths[low]
+      const within = segment > 0 ? (target - arcLengths[low]) / segment : 0
+      return ((low + within) / ARC_SAMPLES) * FULL_TURN
     }
 
     /** Screen position, depth and scale of the ring at parameter angle `theta`. */
@@ -152,45 +209,18 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
       }
     }
 
-    /** The auth card's box plus a margin, in the same coordinates as the stage (the viewport). */
-    const readSafeZone = () => {
-      const rect = safeZoneRef.current?.getBoundingClientRect()
-      if (!rect || rect.width === 0) return null
-      return {
-        left: rect.left - SAFE_ZONE_MARGIN,
-        top: rect.top - SAFE_ZONE_MARGIN,
-        right: rect.right + SAFE_ZONE_MARGIN,
-        bottom: rect.bottom + SAFE_ZONE_MARGIN,
-      }
-    }
-
-    /** `elapsed` is seconds since the last frame, or null to snap fades instantly (still ring). */
-    const draw = (elapsed: number | null) => {
-      const zone = readSafeZone()
-      const fadeStep = elapsed === null ? 1 : 1 - Math.exp(-elapsed * 12)
-
+    // Cards stay fully visible all the way round: the auth card sits above the ring,
+    // so they slide behind it and come back out the other side.
+    const draw = () => {
       for (let i = 0; i < count; i++) {
-        const point = project(angle + i * spacing)
+        const point = project(angleAt(progress + i / count))
         points[i] = point
-
-        // Fade out cards that would touch the safe zone, so the form always has clear space.
-        const halfW = (cardWidth * point.scale) / 2
-        const halfH = (cardHeight * point.scale) / 2
-        let overlap = 0
-        if (zone) {
-          const overlapW = Math.max(0, Math.min(point.x + halfW, zone.right) - Math.max(point.x - halfW, zone.left))
-          const overlapH = Math.max(0, Math.min(point.y + halfH, zone.bottom) - Math.max(point.y - halfH, zone.top))
-          overlap = (overlapW * overlapH) / (4 * halfW * halfH)
-        }
-        fades[i] += (1 - smoothstep(0, FADE_OVERLAP, overlap) - fades[i]) * fadeStep
 
         const active = i === hoveredIndex.current || i === focusedIndex.current || i === selectedIndex.current
         const card = cardRefs.current[i]
         if (card) {
           card.style.transform = `translate3d(${(point.x - cardWidth / 2).toFixed(2)}px, ${(point.y - cardHeight / 2).toFixed(2)}px, 0) scale(${point.scale.toFixed(4)})`
           card.style.zIndex = String(Math.round((point.depth + 1) * 50) + 1)
-          card.style.opacity = fades[i].toFixed(3)
-          card.style.pointerEvents = fades[i] > 0.4 ? '' : 'none'
 
           // Soften far cards slightly; quantised so the filter only changes a few times per pass.
           const blur = active || point.depth >= 0 ? 0 : Math.round(-point.depth * 6) / 5
@@ -209,17 +239,16 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
         const next = (i + 1) % count
         const from = points[i]
         const to = points[next]
-        const mid = project(angle + i * spacing + spacing / 2)
+        const mid = project(angleAt(progress + (i + 0.5) / count))
         // Quadratic control point chosen so the curve passes through the ring's midpoint.
         const controlX = 2 * mid.x - (from.x + to.x) / 2
         const controlY = 2 * mid.y - (from.y + to.y) / 2
-        const visibility = Math.max(fades[i], fades[next])
         const nearness = (mid.depth + 1) / 2
 
         const line = lineRefs.current[i]
         if (line) {
           line.setAttribute('d', `M${from.x.toFixed(1)} ${from.y.toFixed(1)}Q${controlX.toFixed(1)} ${controlY.toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`)
-          line.setAttribute('stroke-opacity', ((0.1 + nearness * 0.38) * visibility).toFixed(3))
+          line.setAttribute('stroke-opacity', (0.1 + nearness * 0.38).toFixed(3))
         }
 
         const pulse = pulseRefs.current[i]
@@ -229,7 +258,7 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
           const u = 1 - t
           pulse.setAttribute('cx', (u * u * from.x + 2 * u * t * controlX + t * t * to.x).toFixed(1))
           pulse.setAttribute('cy', (u * u * from.y + 2 * u * t * controlY + t * t * to.y).toFixed(1))
-          const glow = animating ? Math.sin(Math.PI * t) * (0.35 + nearness * 0.65) * visibility : 0
+          const glow = animating ? Math.sin(Math.PI * t) * (0.35 + nearness * 0.65) : 0
           pulse.setAttribute('opacity', glow.toFixed(3))
         }
       }
@@ -240,14 +269,15 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
       lastTime = time
 
       if (focusedIndex.current !== null) {
-        // Turn the keyboard-focused card to the front so it is never hidden behind the form.
-        const offset = wrapAngle(NEAREST_ANGLE - (angle + focusedIndex.current * spacing))
-        angle += offset * (1 - Math.exp(-elapsed * FOCUS_EASING))
+        // Turn the keyboard-focused card to the right end of the ring (turn 0), clear of the form.
+        const offset = wrapTurn(-(progress + focusedIndex.current / count))
+        progress += offset * (1 - Math.exp(-elapsed * FOCUS_EASING))
       } else if (hoveredIndex.current === null) {
-        angle += (elapsed * 2 * Math.PI) / SECONDS_PER_REVOLUTION
+        progress += elapsed / SECONDS_PER_REVOLUTION
       }
+      progress -= Math.floor(progress)
       pulseClock += elapsed
-      draw(elapsed)
+      draw()
       frame = requestAnimationFrame(tick)
     }
 
@@ -257,7 +287,7 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
       if (!wideScreen.matches) return // the orbit is hidden below 768px
       measure()
       if (reducedMotion.matches) {
-        draw(null) // still ring, no animation
+        draw() // still ring, no animation
         return
       }
       animating = true
@@ -267,19 +297,15 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
 
     redraw.current = () => {
       if (animating) return
-      if (focusedIndex.current !== null) angle = NEAREST_ANGLE - focusedIndex.current * spacing
-      draw(null)
+      if (focusedIndex.current !== null) progress = -focusedIndex.current / count
+      draw()
     }
 
-    const handleViewportChange = () => {
+    const resizeObserver = new ResizeObserver(() => {
       measure()
-      if (!animating) draw(null)
-    }
-
-    const resizeObserver = new ResizeObserver(handleViewportChange)
+      if (!animating) draw()
+    })
     resizeObserver.observe(stage)
-    if (safeZoneRef.current) resizeObserver.observe(safeZoneRef.current)
-    window.addEventListener('scroll', handleViewportChange, { passive: true })
     reducedMotion.addEventListener('change', start)
     wideScreen.addEventListener('change', start)
     start()
@@ -287,11 +313,10 @@ export function EventOrbit({ events, selectedId, safeZoneRef, onHover, onSelect 
     return () => {
       cancelAnimationFrame(frame)
       resizeObserver.disconnect()
-      window.removeEventListener('scroll', handleViewportChange)
       reducedMotion.removeEventListener('change', start)
       wideScreen.removeEventListener('change', start)
     }
-  }, [events, safeZoneRef])
+  }, [events])
 
   const handleEnter = (index: number) => {
     hoveredIndex.current = index
