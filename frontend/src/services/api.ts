@@ -53,7 +53,7 @@ const toDate = (value: string | Date) => new Date(value)
 
 // Events, venues and cities
 
-export const EVENT_CATEGORIES = ['concert', 'festival', 'conference', 'sports', 'theatre', 'comedy', 'exhibition', 'esports'] as const
+export const EVENT_CATEGORIES = ['concert', 'festival', 'conference', 'sports', 'theatre', 'comedy', 'exhibition', 'esports', 'nightlife'] as const
 export type EventCategory = (typeof EVENT_CATEGORIES)[number]
 
 export interface EncoreEvent {
@@ -134,6 +134,24 @@ export async function listVenues(city?: string): Promise<Venue[]> {
 
 export async function nearbyVenues(point: { latitude: number; longitude: number }, limit = 3): Promise<NearbyVenue[]> {
   return (await call<{ venues: NearbyVenue[] }>(`/venues/nearby${query({ ...point, limit })}`)).venues
+}
+
+/** A dance club with its upcoming club nights, which are booked like any event. */
+export interface Club {
+  /** The club's venue id. */
+  id: string
+  name: string
+  area: string
+  city: string
+  music: string
+  hours: string
+  imageUrl: string
+  nights: EncoreEvent[]
+}
+
+export async function listClubs(city?: string): Promise<Club[]> {
+  const { clubs } = await call<{ clubs: Club[] }>(`/clubs${query({ city })}`)
+  return clubs.map((club) => ({ ...club, nights: club.nights.map(toEvent) }))
 }
 
 export async function listCities(): Promise<City[]> {

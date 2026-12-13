@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { BookmarkIcon, ChartIcon, CompassIcon, GearIcon, GiftIcon, StarIcon, TicketIcon, UsersIcon } from './components/Icons'
+import { BookmarkIcon, ChartIcon, CompassIcon, DiscoIcon, GearIcon, GiftIcon, StarIcon, TicketIcon, UsersIcon } from './components/Icons'
 
 /** A page of the dashboard, at /dashboard/<id>. /dashboard itself opens Discover. */
-export type SectionId = 'discover' | 'tickets' | 'saved' | 'perks' | 'rewards' | 'squad' | 'analytics' | 'settings'
+export type SectionId = 'discover' | 'clubs' | 'tickets' | 'saved' | 'perks' | 'rewards' | 'squad' | 'analytics' | 'settings'
 
-const SECTION_IDS: SectionId[] = ['discover', 'tickets', 'saved', 'perks', 'rewards', 'squad', 'analytics', 'settings']
+const SECTION_IDS: SectionId[] = ['discover', 'clubs', 'tickets', 'saved', 'perks', 'rewards', 'squad', 'analytics', 'settings']
 
 export interface NavItem {
   label: string
@@ -17,6 +17,7 @@ export const dashboardPath = (id: SectionId) => `/dashboard/${id}`
 
 export const navItems: NavItem[] = [
   { label: 'Discover', icon: <CompassIcon />, to: dashboardPath('discover') },
+  { label: 'Clubs', icon: <DiscoIcon />, to: dashboardPath('clubs') },
   { label: 'Tickets', icon: <TicketIcon />, to: dashboardPath('tickets') },
   { label: 'Saved', icon: <BookmarkIcon />, to: dashboardPath('saved') },
   { label: 'Win & perks', icon: <GiftIcon />, to: dashboardPath('perks') },

@@ -11,6 +11,7 @@ import { TopBar } from './components/TopBar'
 import { DashboardContext, type DashboardData } from './dashboardContext'
 import { upcomingPasses, type Pass } from './passes'
 import { AnalyticsSection } from './sections/AnalyticsSection'
+import { ClubsSection } from './sections/ClubsSection'
 import { DiscoverSection } from './sections/DiscoverSection'
 import { SavedSection } from './sections/SavedSection'
 import { SettingsSection } from './sections/SettingsSection'
@@ -98,6 +99,8 @@ export default function DashboardPage() {
     switch (id) {
       case 'discover':
         return <DiscoverSection search={search} onClearSearch={() => setSearch('')} />
+      case 'clubs':
+        return <ClubsSection />
       case 'tickets':
         return <TicketsSection onOpen={setOpenPass} onDiscover={discover} />
       case 'saved':
