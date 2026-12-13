@@ -17,6 +17,7 @@ import { PgWebAuthnChallengeRepository } from './modules/auth/postgres/pgWebAuth
 import { JwtTokenService } from './modules/auth/tokenService'
 import { BookingService } from './modules/bookings/bookingService'
 import { PgBookingRepository } from './modules/bookings/pgBookingRepository'
+import { PgNotificationRepository } from './modules/notifications/pgNotificationRepository'
 import { SettingsService } from './modules/settings/settingsService'
 import { PgSplitRepository } from './modules/splits/pgSplitRepository'
 import { SplitService } from './modules/splits/splitService'
@@ -68,17 +69,19 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     relyingParty: config.relyingParty,
   })
 
+  const notifications = new PgNotificationRepository(pool)
   const venues = new PgVenueRepository(pool)
   const eventService = new EventService({ events: new PgEventRepository(pool), venues })
-  const settingsService = new SettingsService({ pool, users, venues, hasher })
+  const settingsService = new SettingsService({ pool, users, venues, hasher, notifier: notifications })
 
   return createApp({
     authService,
     passkeyService,
     eventService,
     settingsService,
-    splitService: new SplitService({ splits: new PgSplitRepository(pool) }),
-    bookingService: new BookingService({ bookings: new PgBookingRepository(pool) }),
+    notifications,
+    splitService: new SplitService({ splits: new PgSplitRepository(pool), notifier: notifications }),
+    bookingService: new BookingService({ bookings: new PgBookingRepository(pool), notifier: notifications }),
     tokens,
     corsOrigin: config.corsOrigins,
     rateLimits: config.rateLimits,

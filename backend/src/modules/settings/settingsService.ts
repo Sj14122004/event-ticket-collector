@@ -3,6 +3,7 @@ import { UnauthorizedError, ValidationError } from '../../shared/errors'
 import type { PasswordHasher } from '../auth/passwordHasher'
 import type { UserRepository } from '../auth/repositories'
 import type { City, VenueRepository } from '../events/eventTypes'
+import { silentNotifier, type Notifier } from '../notifications/notifier'
 
 export const THEMES = ['dark', 'light', 'system'] as const
 export type Theme = (typeof THEMES)[number]
@@ -22,6 +23,7 @@ export interface SettingsServiceDependencies {
   users: UserRepository
   venues: VenueRepository
   hasher: PasswordHasher
+  notifier?: Notifier
 }
 
 /** Great-circle distance in km. */
@@ -78,6 +80,12 @@ export class SettingsService {
       if (!correct) throw new ValidationError({ currentPassword: 'That isn’t your current password.' })
     }
     await this.deps.users.updatePassword(userId, await this.deps.hasher.hash(newPassword))
+    await (this.deps.notifier ?? silentNotifier).notify(userId, {
+      kind: 'security',
+      title: user.passwordHash ? 'Your password was changed' : 'You set a password',
+      body: 'If this wasn’t you, reset your password now from the sign-in page.',
+      link: '/dashboard/settings',
+    })
   }
 
   private matchCity(cities: City[], name: string): City {

@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { BookingAlreadyCancelledError, EventStartedError, NotFoundError, SoldOutError, ValidationError } from '../../shared/errors'
 import type { Actor } from '../events/eventTypes'
+import { silentNotifier, type Notifier } from '../notifications/notifier'
 import type { BookingRepository, BookingView } from './bookingTypes'
 
 /** Codes people can enter at checkout, and the percentage each takes off. */
@@ -19,7 +20,10 @@ function makePassCode(): string {
 
 export interface BookingServiceDependencies {
   bookings: BookingRepository
+  notifier?: Notifier
 }
+
+const ticketsText = (tickets: number) => `${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`
 
 /** Booking and cancelling tickets. People only ever see their own bookings. */
 export class BookingService {
@@ -48,8 +52,16 @@ export class BookingService {
         throw new EventStartedError()
       case 'sold-out':
         throw new SoldOutError()
-      case 'booked':
-        return this.requireOwnBooking(actor, outcome.id)
+      case 'booked': {
+        const booking = await this.requireOwnBooking(actor, outcome.id)
+        await this.notifier.notify(actor.id, {
+          kind: 'booking_confirmed',
+          title: `You’re going to ${booking.event.name}`,
+          body: `${ticketsText(booking.tickets)} booked. Your pass code is ${booking.passCode}.`,
+          link: '/dashboard/tickets',
+        })
+        return booking
+      }
     }
   }
 
@@ -66,9 +78,21 @@ export class BookingService {
         throw new BookingAlreadyCancelledError()
       case 'started':
         throw new EventStartedError()
-      case 'cancelled':
-        return this.requireOwnBooking(actor, bookingId)
+      case 'cancelled': {
+        const booking = await this.requireOwnBooking(actor, bookingId)
+        await this.notifier.notify(actor.id, {
+          kind: 'booking_cancelled',
+          title: `Booking cancelled: ${booking.event.name}`,
+          body: `Your ${ticketsText(booking.tickets)} went back on sale.`,
+          link: '/dashboard/tickets',
+        })
+        return booking
+      }
     }
+  }
+
+  private get notifier(): Notifier {
+    return this.deps.notifier ?? silentNotifier
   }
 
   private async requireOwnBooking(actor: Actor, id: string): Promise<BookingView> {

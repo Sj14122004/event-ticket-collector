@@ -116,7 +116,7 @@ export class PgSplitRepository implements SplitRepository {
       if (!split) return { kind: 'not-found' }
       if (split.started) return { kind: 'started' }
       const members = await client.query<{ user_id: string }>('SELECT user_id FROM bill_split_members WHERE split_id = $1', [id])
-      if (members.rows.some((member) => member.user_id === userId)) return { kind: 'joined' }
+      if (members.rows.some((member) => member.user_id === userId)) return { kind: 'already-member' }
       if (members.rows.length >= split.seats) return { kind: 'full' }
       await client.query('INSERT INTO bill_split_members (split_id, user_id) VALUES ($1, $2)', [id, userId])
       return { kind: 'joined' }

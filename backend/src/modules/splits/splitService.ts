@@ -1,6 +1,7 @@
 import { EventStartedError, ForbiddenError, HostCannotLeaveError, NotFoundError, SplitExistsError, SplitFullError } from '../../shared/errors'
 import { eventImage } from '../events/eventService'
 import type { Actor } from '../events/eventTypes'
+import { silentNotifier, type Notifier } from '../notifications/notifier'
 import type { SplitRecord, SplitRepository } from './splitTypes'
 
 export interface SplitView {
@@ -30,9 +31,11 @@ const NOT_FOUND = 'That split was not found.'
 /** Squad bill splits: post one for an event, others join until every seat is taken. */
 export class SplitService {
   private readonly splits: SplitRepository
+  private readonly notifier: Notifier
 
-  constructor({ splits }: { splits: SplitRepository }) {
+  constructor({ splits, notifier }: { splits: SplitRepository; notifier?: Notifier }) {
     this.splits = splits
+    this.notifier = notifier ?? silentNotifier
   }
 
   async create(actor: Actor, { eventId, seats, note }: { eventId: string; seats: number; note?: string }): Promise<SplitView> {
@@ -64,7 +67,32 @@ export class SplitService {
     if (outcome.kind === 'not-found') throw new NotFoundError(NOT_FOUND)
     if (outcome.kind === 'started') throw new EventStartedError()
     if (outcome.kind === 'full') throw new SplitFullError()
-    return this.get(actor, id)
+    const record = await this.requireRecord(id)
+    if (outcome.kind === 'joined') await this.announceJoin(record, actor.id)
+    return this.toView(record, actor)
+  }
+
+  /** Tells the host who joined, and everyone once every seat is taken. */
+  private async announceJoin(record: SplitRecord, joinerId: string) {
+    const joiner = record.members.find((member) => member.userId === joinerId)?.firstName ?? 'Someone'
+    const seatsLeft = record.seats - record.members.length
+    await this.notifier.notify(record.hostId, {
+      kind: 'split_joined',
+      title: `${joiner} joined your split`,
+      body: `${joiner} is in for ${record.event.name}. ${seatsLeft === 0 ? 'Every seat is now taken.' : `${seatsLeft} ${seatsLeft === 1 ? 'seat' : 'seats'} left.`}`,
+      link: '/dashboard/squad',
+    })
+    if (seatsLeft === 0) {
+      await this.notifier.notify(
+        record.members.map((member) => member.userId),
+        {
+          kind: 'split_full',
+          title: `Your split for ${record.event.name} is full`,
+          body: `${record.members.length} people, ₹${record.event.price} each. Time to book.`,
+          link: '/dashboard/squad',
+        },
+      )
+    }
   }
 
   async leave(actor: Actor, id: string): Promise<SplitView> {
@@ -81,9 +109,13 @@ export class SplitService {
   }
 
   private async get(viewer: Actor, id: string): Promise<SplitView> {
+    return this.toView(await this.requireRecord(id), viewer)
+  }
+
+  private async requireRecord(id: string): Promise<SplitRecord> {
     const record = await this.splits.find(id)
     if (!record) throw new NotFoundError(NOT_FOUND)
-    return this.toView(record, viewer)
+    return record
   }
 
   private toView(record: SplitRecord, viewer: Actor): SplitView {

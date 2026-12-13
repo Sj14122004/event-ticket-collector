@@ -223,4 +223,23 @@ export const migrations: Migration[] = [
         ADD COLUMN theme text NOT NULL DEFAULT 'system' CHECK (theme IN ('dark', 'light', 'system'));
     `,
   },
+  {
+    name: '011_create_notifications',
+    sql: `
+      -- What the bell in the navbar shows. dedupe_key stops repeats, such as a second reminder for one booking.
+      CREATE TABLE notifications (
+        id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        kind       text NOT NULL CHECK (kind IN ('booking_confirmed', 'booking_cancelled', 'event_reminder', 'split_joined', 'split_full', 'security')),
+        title      text NOT NULL CHECK (char_length(title) <= 200),
+        body       text NOT NULL DEFAULT '' CHECK (char_length(body) <= 500),
+        link       text,
+        dedupe_key text,
+        created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        read_at    timestamptz
+      );
+      CREATE INDEX notifications_user_created_idx ON notifications (user_id, created_at DESC);
+      CREATE UNIQUE INDEX notifications_dedupe_key ON notifications (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+    `,
+  },
 ]

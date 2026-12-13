@@ -21,7 +21,7 @@ export interface SplitRecord {
 }
 
 export type CreateOutcome = { kind: 'created'; id: string } | { kind: 'not-found' } | { kind: 'started' } | { kind: 'exists' }
-export type JoinOutcome = { kind: 'joined' } | { kind: 'not-found' } | { kind: 'started' } | { kind: 'full' }
+export type JoinOutcome = { kind: 'joined' } | { kind: 'already-member' } | { kind: 'not-found' } | { kind: 'started' } | { kind: 'full' }
 export type LeaveOutcome = { kind: 'left' } | { kind: 'not-found' } | { kind: 'host' }
 export type CloseOutcome = { kind: 'closed' } | { kind: 'not-found' } | { kind: 'not-host' }
 
