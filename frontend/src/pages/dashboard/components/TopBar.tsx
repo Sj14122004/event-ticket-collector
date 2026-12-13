@@ -56,7 +56,11 @@ export function TopBar({ user, search, onSearch, bellKey }: TopBarProps) {
             </span>
             <span className="hidden text-left leading-tight sm:block">
               <span className="block text-sm font-semibold text-ink">{user.name}</span>
-              {tier && <span className="mt-0.5 inline-block rounded bg-signal px-1.5 text-[11px] font-bold text-white">{tier} member</span>}
+              {user.role === 'admin' ? (
+                <span className="mt-0.5 inline-block rounded bg-ink px-1.5 text-[11px] font-bold text-stage">Admin</span>
+              ) : (
+                tier && <span className="mt-0.5 inline-block rounded bg-signal px-1.5 text-[11px] font-bold text-white">{tier} member</span>
+              )}
             </span>
           </Link>
         </div>

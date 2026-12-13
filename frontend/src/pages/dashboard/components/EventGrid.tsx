@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { deleteEvent, saveEvent, unsaveEvent, type Booking, type EncoreEvent } from '../../../services/api'
 import { useDashboard } from '../dashboardContext'
+import { useCurrentUser } from '../../../components/currentUser'
+import { AddSeatsDialog } from './AddSeatsDialog'
 import { BookDialog } from './BookDialog'
 import { EventCard } from './EventCard'
+import { EventFormDialog } from './EventFormDialog'
 
 interface EventGridProps {
   events: EncoreEvent[]
@@ -10,10 +13,15 @@ interface EventGridProps {
   onChange: (event: EncoreEvent, now: EncoreEvent | null) => void
 }
 
-/** Event cards with saving, booking and (for your own events) deleting. */
+/** Event cards with saving and booking, and for admins editing, adding seats and deleting. */
 export function EventGrid({ events, onChange }: EventGridProps) {
   const { notify, refreshAfterBooking } = useDashboard()
+  const isAdmin = useCurrentUser().role === 'admin'
+  /** When the list was shown: events starting before this can't be booked. */
+  const [shownAt] = useState(() => Date.now())
   const [booking, setBooking] = useState<EncoreEvent | null>(null)
+  const [editing, setEditing] = useState<EncoreEvent | null>(null)
+  const [addingSeats, setAddingSeats] = useState<EncoreEvent | null>(null)
 
   async function toggleSave(event: EncoreEvent) {
     try {
@@ -51,13 +59,36 @@ export function EventGrid({ events, onChange }: EventGridProps) {
           <EventCard
             key={event.id}
             event={event}
+            started={event.startsAt.getTime() <= shownAt}
             onBook={() => setBooking(event)}
             onToggleSave={() => toggleSave(event)}
-            onDelete={event.isMine ? () => remove(event) : undefined}
+            admin={isAdmin ? { onEdit: () => setEditing(event), onAddSeats: () => setAddingSeats(event), onDelete: () => remove(event) } : undefined}
           />
         ))}
       </ul>
       {booking && <BookDialog event={booking} onClose={() => setBooking(null)} onBooked={(done) => booked(booking, done)} />}
+      {editing && (
+        <EventFormDialog
+          event={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            setEditing(null)
+            onChange(editing, { ...saved, saved: editing.saved })
+            notify(`Saved changes to ${saved.name}.`)
+          }}
+        />
+      )}
+      {addingSeats && (
+        <AddSeatsDialog
+          event={addingSeats}
+          onClose={() => setAddingSeats(null)}
+          onSaved={(saved) => {
+            setAddingSeats(null)
+            onChange(addingSeats, saved)
+            notify(`${saved.name} now has ${saved.seatsAvailable} seats available.`)
+          }}
+        />
+      )}
     </>
   )
 }

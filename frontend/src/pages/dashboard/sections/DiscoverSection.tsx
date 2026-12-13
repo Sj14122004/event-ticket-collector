@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EVENT_CATEGORIES, searchEvents, type EventCategory } from '../../../services/api'
-import { AddEventDialog } from '../components/AddEventDialog'
+import { useCurrentUser } from '../../../components/currentUser'
+import { EventFormDialog } from '../components/EventFormDialog'
 import { EventGrid } from '../components/EventGrid'
 import { replaceEvent } from '../eventList'
 import { PlusIcon } from '../components/Icons'
@@ -10,13 +11,14 @@ import { useLoad } from '../useLoad'
 
 const SEARCH_DELAY_MS = 300
 
-/** Every upcoming event, searchable from the top bar, by city and category; anyone can add one. */
+/** Every upcoming event, searchable from the top bar, by city and category; admins can add one. */
 export function DiscoverSection({ search, onClearSearch }: { search: string; onClearSearch: () => void }) {
   const { settings, notify } = useDashboard()
   const city = settings.data?.city ?? undefined
   const [category, setCategory] = useState<EventCategory | undefined>()
   const [everywhere, setEverywhere] = useState(false)
   const [adding, setAdding] = useState(false)
+  const isAdmin = useCurrentUser().role === 'admin'
   const [q, setQ] = useState(search.trim())
 
   useEffect(() => {
@@ -37,10 +39,12 @@ export function DiscoverSection({ search, onClearSearch }: { search: string; onC
         <h2 id="discover-heading" className="text-xl font-bold text-white">
           {q ? `Results for “${q}”` : where ? `Upcoming in ${where}` : 'Upcoming everywhere'}
         </h2>
-        <PillButton tone="red" onClick={() => setAdding(true)}>
-          <PlusIcon className="h-4 w-4" />
-          Add an event
-        </PillButton>
+        {isAdmin && (
+          <PillButton tone="red" onClick={() => setAdding(true)}>
+            <PlusIcon className="h-4 w-4" />
+            Add an event
+          </PillButton>
+        )}
       </div>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Category">
@@ -83,9 +87,9 @@ export function DiscoverSection({ search, onClearSearch }: { search: string; onC
       )}
 
       {adding && (
-        <AddEventDialog
+        <EventFormDialog
           onClose={() => setAdding(false)}
-          onAdded={(event) => {
+          onSaved={(event) => {
             setAdding(false)
             events.reload()
             notify(`${event.name} is live. Code ${event.code}.`)

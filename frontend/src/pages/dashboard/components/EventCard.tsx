@@ -4,15 +4,24 @@ import { PillButton } from './Panel'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
-interface EventCardProps {
-  event: EncoreEvent
-  onBook: () => void
-  onToggleSave: () => void
-  onDelete?: () => void
+/** Admin-only actions, shown on every card when the viewer is an admin. */
+export interface AdminActions {
+  onEdit: () => void
+  onAddSeats: () => void
+  onDelete: () => void
 }
 
-/** An event to browse: picture, when and where, price, seats left, Save and Book. */
-export function EventCard({ event, onBook, onToggleSave, onDelete }: EventCardProps) {
+interface EventCardProps {
+  event: EncoreEvent
+  /** It has already started, so can't be booked. */
+  started: boolean
+  onBook: () => void
+  onToggleSave: () => void
+  admin?: AdminActions
+}
+
+/** An event to browse: picture, when and where, price, seats left, Save and Book (and, for admins, Edit, Add seats and Delete). */
+export function EventCard({ event, started, onBook, onToggleSave, admin }: EventCardProps) {
   const fewLeft = !event.soldOut && event.seatsAvailable <= 20
   return (
     <li className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
@@ -43,17 +52,23 @@ export function EventCard({ event, onBook, onToggleSave, onDelete }: EventCardPr
               {event.soldOut ? 'Sold out' : `${event.seatsAvailable} seats left`}
             </span>
           </span>
-          <span className="flex gap-2">
-            {onDelete && (
-              <PillButton onClick={onDelete} aria-label={`Delete ${event.name}`}>
-                Delete
-              </PillButton>
-            )}
-            <PillButton tone="red" disabled={event.soldOut} onClick={onBook}>
-              {event.soldOut ? 'Sold out' : 'Book'}
-            </PillButton>
-          </span>
+          <PillButton tone="red" disabled={event.soldOut || started} onClick={onBook}>
+            {started ? 'Started' : event.soldOut ? 'Sold out' : 'Book'}
+          </PillButton>
         </div>
+        {admin && (
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3" role="group" aria-label={`Admin actions for ${event.name}`}>
+            <PillButton onClick={admin.onEdit} aria-label={`Edit ${event.name}`}>
+              Edit
+            </PillButton>
+            <PillButton onClick={admin.onAddSeats} aria-label={`Add seats to ${event.name}`}>
+              Add seats
+            </PillButton>
+            <PillButton onClick={admin.onDelete} aria-label={`Delete ${event.name}`}>
+              Delete
+            </PillButton>
+          </div>
+        )}
       </div>
     </li>
   )

@@ -106,6 +106,8 @@ export async function searchEvents(filters: EventFilters = {}): Promise<EncoreEv
 }
 
 export interface NewEvent {
+  /** Unique event code; made up from the name when left out. */
+  code?: string
   name: string
   description?: string
   category: EventCategory
@@ -117,6 +119,16 @@ export interface NewEvent {
 
 export async function addEvent(details: NewEvent): Promise<EncoreEvent> {
   return toEvent((await call<{ event: EncoreEvent }>('/events', 'POST', details)).event)
+}
+
+/** Admins only: change an event's details (any of them). */
+export async function updateEvent(id: string, changes: Partial<Omit<NewEvent, 'seats'>>): Promise<EncoreEvent> {
+  return toEvent((await call<{ event: EncoreEvent }>(`/events/${encodeURIComponent(id)}`, 'PUT', changes)).event)
+}
+
+/** Admins only: add seats to both the total and what is still available. */
+export async function addSeats(id: string, seats: number): Promise<EncoreEvent> {
+  return toEvent((await call<{ event: EncoreEvent }>(`/events/${encodeURIComponent(id)}/add-seats`, 'POST', { seats })).event)
 }
 
 export const deleteEvent = (id: string) => call<void>(`/events/${encodeURIComponent(id)}`, 'DELETE')
