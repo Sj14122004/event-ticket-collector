@@ -120,7 +120,8 @@ describe('BookingService on PostgreSQL', () => {
       const eventId = await addEvent(10)
       const booking = await bookings.book(people.ravi, eventId, { tickets: 4 })
 
-      const cancelled = await bookings.cancel(people.ravi, booking.id)
+      const { booking: cancelled, refund } = await bookings.cancel(people.ravi, booking.id)
+      expect(refund).toBeNull()
 
       expect(cancelled).toMatchObject({ id: booking.id, status: 'cancelled', cancelledAt: expect.any(Date) })
       expect(await seatsLeft(eventId)).toBe(10)

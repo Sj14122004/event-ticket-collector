@@ -54,6 +54,7 @@ export function buildApplication({ config, pool, emails, payments }: Application
     : new UnconfiguredGoogleSignIn()
 
   const users = new PgUserRepository(pool)
+  const emailSender = emails ?? (config.email ? SmtpEmailSender.connect(config.email) : new ConsoleEmailSender())
   const hasher = new ScryptPasswordHasher()
   const authService = new AuthService({
     users,
@@ -62,7 +63,7 @@ export function buildApplication({ config, pool, emails, payments }: Application
     hasher,
     tokens,
     captcha,
-    emails: emails ?? (config.email ? SmtpEmailSender.connect(config.email) : new ConsoleEmailSender()),
+    emails: emailSender,
     google,
     appUrl: config.appUrl,
   })
@@ -86,7 +87,11 @@ export function buildApplication({ config, pool, emails, payments }: Application
     notifier: notifications,
     payments: payments ?? (config.stripe ? StripePaymentGateway.connect(config.stripe) : undefined),
     appUrl: config.appUrl,
-    emailOf: async (userId) => (await users.findById(userId))?.email,
+    emails: emailSender,
+    contactOf: async (userId) => {
+      const user = await users.findById(userId)
+      return user ? { name: user.name, email: user.email } : undefined
+    },
   })
   const assistantService = new AssistantService({
     sources: {

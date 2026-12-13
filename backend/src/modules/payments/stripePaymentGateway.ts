@@ -47,6 +47,13 @@ export class StripePaymentGateway implements PaymentGateway {
     if (session.status === 'open') await this.stripe.checkout.sessions.expire(sessionId)
   }
 
+  async refund(sessionId: string): Promise<void> {
+    const session = await this.stripe.checkout.sessions.retrieve(sessionId)
+    const paymentIntent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id
+    if (!paymentIntent) throw new Error(`Checkout ${sessionId} has no payment to refund`)
+    await this.stripe.refunds.create({ payment_intent: paymentIntent, reason: 'requested_by_customer' })
+  }
+
   readWebhook(rawBody: Buffer, signature: string): WebhookOutcome | null {
     if (!this.webhookSecret || !signature) throw new InvalidWebhookError()
     let event: Stripe.Event

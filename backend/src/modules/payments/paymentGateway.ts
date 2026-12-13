@@ -22,6 +22,8 @@ export type WebhookOutcome = { kind: 'paid' | 'expired'; bookingId: string }
 export interface PaymentGateway {
   createCheckout(request: CheckoutRequest): Promise<{ sessionId: string; url: string }>
   checkoutStatus(sessionId: string): Promise<CheckoutStatus>
+  /** Gives the whole payment behind a checkout back to the buyer's original payment method. */
+  refund(sessionId: string): Promise<void>
   /** Closes the payment page so it can't be paid any more. */
   expireCheckout(sessionId: string): Promise<void>
   /** Checks the signature and reads a webhook; null for events that don't matter. Throws InvalidWebhookError. */

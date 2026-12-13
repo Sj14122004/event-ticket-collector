@@ -52,7 +52,7 @@ export function buildBookingRouter({ bookingService, tokens, writeLimiter }: Boo
   })
 
   router.post('/bookings/:id/cancel', writeLimiter, async (req, res) => {
-    res.json({ booking: await bookingService.cancel(actorOf(res), req.params.id) })
+    res.json(await bookingService.cancel(actorOf(res), req.params.id))
   })
 
   return router

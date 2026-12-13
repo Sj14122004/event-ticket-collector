@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { BookingAlreadyCancelledError, EventStartedError, NotFoundError, PaymentRequiredError, PaymentsOffError, SoldOutError, ValidationError } from '../../shared/errors'
 import type { Actor } from '../events/eventTypes'
 import { silentNotifier, type Notifier } from '../notifications/notifier'
+import type { EmailSender } from '../auth/emailSender'
 import type { PaymentGateway } from '../payments/paymentGateway'
 import type { BookingRepository, BookingView, BookOutcome, NewBooking } from './bookingTypes'
 
@@ -26,8 +27,9 @@ export interface BookingServiceDependencies {
   payments?: PaymentGateway
   /** The frontend's address, for Stripe's return links. */
   appUrl?: string
-  /** The buyer's email, filled in on the payment page. */
-  emailOf?: (userId: string) => Promise<string | undefined>
+  /** The buyer's name and email: filled in on the payment page, and used for cancellation emails. */
+  contactOf?: (userId: string) => Promise<{ name: string; email: string } | undefined>
+  emails?: EmailSender
   now?: () => Date
 }
 
@@ -36,7 +38,15 @@ const CHECKOUT_OPEN_MS = 31 * 60 * 1000
 /** Seats stay held a little longer than the payment page, so a payment made at the last second still finds them. */
 const HOLD_MS = CHECKOUT_OPEN_MS + 5 * 60 * 1000
 
+/** What people are told about refunds: Stripe returns money to the original payment method in 5 to 10 business days. */
+export const REFUND_WITHIN_DAYS = 7
+
 type TicketRequest = { tickets: number; promoCode?: string }
+export type CancelResult = { booking: BookingView; refund: { amount: number; withinDays: number } | null }
+
+const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+const showTime = (date: Date) =>
+  date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
 export type CheckoutResult = { bookingId: string; checkoutUrl: string } | { booking: BookingView }
 
 const ticketsText = (tickets: number) => `${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`
@@ -84,7 +94,7 @@ export class BookingService {
         description: `${ticketsText(booking.tickets)} for ${booking.event.name}${discount}`,
         amountPaise,
         currency: 'inr',
-        customerEmail: await this.deps.emailOf?.(actor.id),
+        customerEmail: (await this.deps.contactOf?.(actor.id))?.email,
         successUrl: `${appUrl}/dashboard/tickets?paid=${id}`,
         cancelUrl: `${appUrl}/dashboard/discover?unpaid=${id}`,
         expiresAt: new Date(now.getTime() + CHECKOUT_OPEN_MS),
@@ -140,7 +150,8 @@ export class BookingService {
     return this.deps.bookings.listForUser(actor.id)
   }
 
-  async cancel(actor: Actor, bookingId: string): Promise<BookingView> {
+  /** Cancels a confirmed booking: seats go back on sale, a paid booking is refunded, and the buyer is told. */
+  async cancel(actor: Actor, bookingId: string): Promise<CancelResult> {
     const outcome = await this.deps.bookings.cancel(bookingId, actor.id)
     switch (outcome.kind) {
       case 'not-found':
@@ -149,16 +160,53 @@ export class BookingService {
         throw new BookingAlreadyCancelledError()
       case 'started':
         throw new EventStartedError()
-      case 'cancelled': {
-        const booking = await this.requireOwnBooking(actor, bookingId)
-        await this.notifier.notify(actor.id, {
-          kind: 'booking_cancelled',
-          title: `Booking cancelled: ${booking.event.name}`,
-          body: `Your ${ticketsText(booking.tickets)} went back on sale.`,
-          link: '/dashboard/tickets',
-        })
-        return booking
-      }
+      case 'cancelled':
+        break
+    }
+    const booking = await this.requireOwnBooking(actor, bookingId)
+    const refund = await this.refundPayment(actor, booking)
+    const refundLine = refund ? `Your refund of ${rupees(refund.amount)} will reach your original payment method within ${refund.withinDays} days.` : ''
+
+    await this.notifier.notify(actor.id, {
+      kind: 'booking_cancelled',
+      title: `Booking cancelled: ${booking.event.name}`,
+      body: `Your ${ticketsText(booking.tickets)} went back on sale.${refundLine ? ` ${refundLine}` : ''}`,
+      link: '/dashboard/tickets',
+    })
+    await this.emailCancellation(actor, booking, refundLine)
+    return { booking, refund }
+  }
+
+  /** Refunds a booking that was paid through Stripe; null when nothing was paid. */
+  private async refundPayment(actor: Actor, booking: BookingView): Promise<CancelResult['refund']> {
+    const payment = await this.deps.bookings.paymentOf(booking.id, actor.id)
+    if (!payment?.sessionId || !this.deps.payments || booking.totalPrice <= 0) return null
+    try {
+      await this.deps.payments.refund(payment.sessionId)
+    } catch (error) {
+      // The booking stays cancelled; the refund can be made by hand in the Stripe dashboard.
+      console.error(`Refund for booking ${booking.id} (checkout ${payment.sessionId}) failed: refund it from the Stripe dashboard.`, error)
+    }
+    return { amount: booking.totalPrice, withinDays: REFUND_WITHIN_DAYS }
+  }
+
+  /** Best effort: a mail problem never undoes the cancellation. */
+  private async emailCancellation(actor: Actor, booking: BookingView, refundLine: string): Promise<void> {
+    const contact = await this.deps.contactOf?.(actor.id)
+    if (!contact || !this.deps.emails) return
+    const firstName = contact.name.trim().split(/\s+/)[0]
+    const lines = [
+      `Hi ${firstName},`,
+      '',
+      `Your booking for ${ticketsText(booking.tickets)} to ${booking.event.name} on ${showTime(booking.event.startsAt)} at ${booking.event.venue.name}, ${booking.event.venue.city} is cancelled, and the seats are back on sale.`,
+      ...(refundLine ? ['', refundLine] : []),
+      '',
+      'Encore',
+    ]
+    try {
+      await this.deps.emails.send({ to: contact.email, subject: `Your booking for ${booking.event.name} is cancelled`, text: lines.join('\n') })
+    } catch (error) {
+      console.error(`Could not email the cancellation of booking ${booking.id}`, error)
     }
   }
 
