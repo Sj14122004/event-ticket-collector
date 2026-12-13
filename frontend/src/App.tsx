@@ -1,9 +1,8 @@
+import HomePage from './pages/home/HomePage'
+
+/** The app currently has a single page: the home page that describes Encore. */
 function App() {
-  return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-50">
-      <h1 className="text-3xl font-bold text-slate-800">Event Ticket Booking</h1>
-    </main>
-  )
+  return <HomePage />
 }
 
 export default App
