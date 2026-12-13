@@ -29,7 +29,7 @@ const schema = z
     RATE_LIMIT_WINDOW_MS: number(60_000),
     RATE_LIMIT_AUTH: number(20),
     RATE_LIMIT_API: number(600),
-    TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+    TURNSTILE_SECRET_KEY: optionalText,
     GOOGLE_CLIENT_ID: optionalText,
     GOOGLE_CLIENT_SECRET: optionalText,
   })

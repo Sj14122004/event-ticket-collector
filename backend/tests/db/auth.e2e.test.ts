@@ -17,7 +17,8 @@ describe('auth API end to end on PostgreSQL', () => {
   beforeEach(async () => {
     await db.reset()
     emails = new RecordingEmailSender()
-    const config = loadConfig({ ...process.env, NODE_ENV: 'test' })
+    // Pinned to the placeholder human check, whatever backend/.env says.
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '' })
     api = request(buildApplication({ config, pool: db.pool, emails }))
   })
   afterAll(() => db.close())
