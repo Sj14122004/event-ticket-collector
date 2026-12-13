@@ -45,3 +45,21 @@ export class UnauthorizedError extends AppError {
     super(401, 'UNAUTHORIZED', message)
   }
 }
+
+export class ValidationError extends AppError {
+  constructor(fields: Record<string, string>) {
+    super(400, 'VALIDATION_ERROR', 'Some fields need attention.', { fields })
+  }
+}
+
+export class NotFoundError extends AppError {
+  constructor(message = 'Not found.') {
+    super(404, 'NOT_FOUND', message)
+  }
+}
+
+export class TooManyRequestsError extends AppError {
+  constructor() {
+    super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')
+  }
+}
