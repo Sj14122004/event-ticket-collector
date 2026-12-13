@@ -68,8 +68,14 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ JWT_SECRET: SECRET, GOOGLE_CLIENT_SECRET: 'google-secret' })).toThrow(/GOOGLE_CLIENT_ID/)
   })
 
+  it('treats a blank TURNSTILE_SECRET_KEY as not set (the placeholder human check)', () => {
+    expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: '' }).turnstileSecretKey).toBeUndefined()
+    expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: ' turnstile-secret ' }).turnstileSecretKey).toBe('turnstile-secret')
+  })
+
   it('refuses to run in production with the placeholder human check', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET })).toThrow(/TURNSTILE_SECRET_KEY/)
+    expect(() => loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: ' ' })).toThrow(/TURNSTILE_SECRET_KEY/)
     expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: 'key' }).env).toBe('production')
   })
 })
