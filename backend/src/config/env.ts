@@ -92,8 +92,33 @@ function parseTrustProxy(value: string): boolean | number {
 
 export type Config = ReturnType<typeof loadConfig>
 
+/**
+ * FRONTEND_URL (the site's address, e.g. https://encore-web.onrender.com) fills in APP_URL,
+ * CORS_ORIGIN, RP_ORIGIN and RP_ID wherever those aren't set themselves.
+ */
+function withFrontendUrl(env: Record<string, string | undefined>): Record<string, string | undefined> | string {
+  const value = env.FRONTEND_URL?.trim()
+  if (!value) return env
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return '  - FRONTEND_URL must be a web address such as https://encore.example.com'
+  }
+  const blank = (key: string) => !env[key]?.trim()
+  return {
+    ...env,
+    APP_URL: blank('APP_URL') ? url.origin : env.APP_URL,
+    CORS_ORIGIN: blank('CORS_ORIGIN') ? url.origin : env.CORS_ORIGIN,
+    RP_ORIGIN: blank('RP_ORIGIN') ? url.origin : env.RP_ORIGIN,
+    RP_ID: blank('RP_ID') ? url.hostname : env.RP_ID,
+  }
+}
+
 /** Reads and validates settings from environment variables. Throws one error listing every problem. */
-export function loadConfig(env: Record<string, string | undefined> = process.env) {
+export function loadConfig(rawEnv: Record<string, string | undefined> = process.env) {
+  const env = withFrontendUrl(rawEnv)
+  if (typeof env === 'string') throw new Error(`Invalid configuration:\n${env}`)
   const result = schema.safeParse(env)
   if (!result.success) {
     const problems = result.error.issues.map((issue) => `  - ${issue.path.join('.')} ${issue.message}`)
