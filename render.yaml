@@ -60,6 +60,9 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      # Emails of the admin accounts (comma-separated): they add, edit and delete events.
+      - key: ADMIN_EMAILS
+        sync: false
 
   - type: web
     name: encore-web-sj14

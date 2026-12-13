@@ -24,6 +24,7 @@ Production refuses to run with the placeholder "I am not a robot" box.
    - `VITE_TURNSTILE_SITE_KEY` (the web app): the Turnstile site key.
    - Google sign-in (optional): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the API, and the same client id as `VITE_GOOGLE_CLIENT_ID` on the web app. Leave all three blank to turn it off.
    - Email (optional): `SMTP_USER` (your Gmail address) and `SMTP_PASS` (a Gmail app password) on the API, so magic links and password resets are really emailed. Left blank, the links only appear in the API's logs.
+   - Admins: `ADMIN_EMAILS` on the API, the comma-separated emails of the accounts that may add, edit and delete events and add seats. They become admins the next time they sign in.
    - Payments (optional): `STRIPE_SECRET_KEY` (sk_test_… or sk_live_…) on the API turns on Stripe Checkout. For the webhook, add an endpoint in Stripe (Developers > Webhooks) at `https://<your API>/api/payments/webhook` with the events `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`, then set its signing secret as `STRIPE_WEBHOOK_SECRET`. Cancelling a paid booking refunds it in Stripe.
 3. Apply. The first deploy takes a few minutes.
 4. Open https://encore-web-sj14.onrender.com.
