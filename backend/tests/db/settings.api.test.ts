@@ -2,6 +2,7 @@ import request from 'supertest'
 import { loadConfig } from '../../src/config/env'
 import { buildApplication } from '../../src/container'
 import { RecordingEmailSender } from '../support/inMemoryAuthStores'
+import { inDays, venueIn } from '../support/eventFixtures'
 import { cookiePairFrom } from '../support/testApp'
 import { createTestDatabase, type TestDatabase } from '../support/testDatabase'
 
@@ -65,6 +66,17 @@ describe('settings API', () => {
     it('finds the nearest city from my browser’s coordinates', async () => {
       const res = await api.put('/api/me/location').set('Cookie', ravi).send({ latitude: 28.61, longitude: 77.21 }).expect(200)
       expect(res.body.settings.city).toBe('Delhi')
+    })
+
+    it('from my coordinates picks the nearest city that has an upcoming event', async () => {
+      const mumbaiVenue = await venueIn(db.pool, 'Mumbai')
+      await api.post('/api/events').set('Cookie', ravi).send({
+        name: 'Neon Tides Live', category: 'concert', venueId: mumbaiVenue, startsAt: inDays(10).toISOString(), price: 1499, seats: 200,
+      }).expect(201)
+
+      const res = await api.put('/api/me/location').set('Cookie', ravi).send({ latitude: 28.61, longitude: 77.21 }).expect(200)
+
+      expect(res.body.settings.city).toBe('Mumbai')
     })
 
     it('refuses coordinates off the map, or neither a city nor coordinates', async () => {
