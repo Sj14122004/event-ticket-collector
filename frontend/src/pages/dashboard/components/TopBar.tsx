@@ -30,7 +30,7 @@ export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
           <span className="font-display text-2xl tracking-wide text-ink">ENCORE</span>
         </Link>
 
-        <label className="relative ml-2 hidden w-full max-w-2xl flex-1 md:block">
+        <label className="relative ml-2 hidden min-w-0 flex-1 md:block">
           <span className="sr-only">Search events</span>
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <input
