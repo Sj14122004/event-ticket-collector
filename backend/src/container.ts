@@ -5,7 +5,7 @@ import type { Config } from './config/env'
 import { checkDatabase } from './db/pool'
 import { AuthService } from './modules/auth/authService'
 import { PlaceholderCaptchaVerifier, TurnstileCaptchaVerifier, type CaptchaVerifier } from './modules/auth/captchaVerifier'
-import { ConsoleEmailSender, type EmailSender } from './modules/auth/emailSender'
+import { ConsoleEmailSender, SmtpEmailSender, type EmailSender } from './modules/auth/emailSender'
 import { GoogleOAuthSignIn, UnconfiguredGoogleSignIn, type GoogleSignIn } from './modules/auth/googleSignIn'
 import { PasskeyService } from './modules/auth/passkeyService'
 import { ScryptPasswordHasher } from './modules/auth/passwordHasher'
@@ -30,7 +30,7 @@ import { PgVenueRepository } from './modules/events/pgVenueRepository'
 export interface ApplicationDependencies {
   config: Config
   pool: Pool
-  /** Defaults to printing emails to the log. */
+  /** Defaults to SMTP when configured, otherwise printing emails to the log. */
   emails?: EmailSender
 }
 
@@ -58,7 +58,7 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     hasher,
     tokens,
     captcha,
-    emails: emails ?? new ConsoleEmailSender(),
+    emails: emails ?? (config.email ? SmtpEmailSender.connect(config.email) : new ConsoleEmailSender()),
     google,
     appUrl: config.appUrl,
   })

@@ -58,6 +58,15 @@ const schema = z
     RP_ID: z.string().trim().toLowerCase().regex(DOMAIN, 'must be a bare domain such as encore.example.com (no https://, port or path)').default('localhost'),
     RP_ORIGIN: z.string().default('http://localhost:5173'),
     RP_NAME: z.string().trim().min(1, 'must not be blank').default('Encore'),
+    /** Email: an SMTP login (a Gmail address and app password by default). Without one, emails go to the log. */
+    SMTP_HOST: z.string().trim().default('smtp.gmail.com'),
+    SMTP_PORT: number(465),
+    SMTP_USER: optionalText,
+    SMTP_PASS: z
+      .string()
+      .optional()
+      .transform((value) => value?.replace(/\s+/g, '') || undefined),
+    EMAIL_FROM: optionalText,
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.TURNSTILE_SECRET_KEY, {
     path: ['TURNSTILE_SECRET_KEY'],
@@ -70,6 +79,14 @@ const schema = z
   .refine((env) => !env.GOOGLE_CLIENT_SECRET || env.GOOGLE_CLIENT_ID, {
     path: ['GOOGLE_CLIENT_ID'],
     message: 'is required when GOOGLE_CLIENT_SECRET is set',
+  })
+  .refine((env) => !env.SMTP_USER || env.SMTP_PASS, {
+    path: ['SMTP_PASS'],
+    message: 'is required when SMTP_USER is set (for Gmail, an app password)',
+  })
+  .refine((env) => !env.SMTP_PASS || env.SMTP_USER, {
+    path: ['SMTP_USER'],
+    message: 'is required when SMTP_PASS is set',
   })
   .refine((env) => splitList(env.RP_ORIGIN).every((origin) => isOriginOnDomain(origin, env.RP_ID)), {
     path: ['RP_ORIGIN'],
@@ -150,6 +167,11 @@ export function loadConfig(rawEnv: Record<string, string | undefined> = process.
     /** Google sign-in, when both settings are present. */
     google:
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : undefined,
+    /** Outgoing email, when an SMTP login is set; otherwise emails are printed to the log. */
+    email:
+      e.SMTP_USER && e.SMTP_PASS
+        ? { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.EMAIL_FROM ?? `Encore <${e.SMTP_USER}>` }
+        : undefined,
     /** The passkey relying party (see PasskeyService). */
     relyingParty: { id: e.RP_ID, name: e.RP_NAME, origins: splitList(e.RP_ORIGIN) },
   }

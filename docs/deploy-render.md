@@ -23,6 +23,7 @@ Production refuses to run with the placeholder "I am not a robot" box.
    - `TURNSTILE_SECRET_KEY` (the API): the Turnstile secret key.
    - `VITE_TURNSTILE_SITE_KEY` (the web app): the Turnstile site key.
    - Google sign-in (optional): `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the API, and the same client id as `VITE_GOOGLE_CLIENT_ID` on the web app. Leave all three blank to turn it off.
+   - Email (optional): `SMTP_USER` (your Gmail address) and `SMTP_PASS` (a Gmail app password) on the API, so magic links and password resets are really emailed. Left blank, the links only appear in the API's logs.
 3. Apply. The first deploy takes a few minutes.
 4. Open https://encore-web-sj14.onrender.com.
 
