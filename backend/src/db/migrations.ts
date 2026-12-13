@@ -167,4 +167,26 @@ export const migrations: Migration[] = [
         ('MONSOON-FEST', 'Monsoon Music Festival', 'A weekend of rock, pop and rain.', 'festival', (SELECT id FROM venues WHERE name = 'Garden City Arena'), date_trunc('hour', now()) + interval '25 days' + interval '19 hours', 2999, 5000, 5000);
     `,
   },
+  {
+    name: '008_create_bookings',
+    sql: `
+      -- Prices are copied at booking time, so later price changes don't rewrite history.
+      CREATE TABLE bookings (
+        id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id      uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        event_id     uuid NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        tickets      integer NOT NULL CHECK (tickets BETWEEN 1 AND 10),
+        unit_price   numeric(10, 2) NOT NULL CHECK (unit_price >= 0),
+        discount     numeric(10, 2) NOT NULL DEFAULT 0 CHECK (discount >= 0),
+        total_price  numeric(10, 2) NOT NULL CHECK (total_price >= 0),
+        promo_code   text,
+        status       text NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
+        pass_code    text NOT NULL UNIQUE,
+        created_at   timestamptz NOT NULL DEFAULT now(),
+        cancelled_at timestamptz
+      );
+      CREATE INDEX bookings_user_id_idx ON bookings (user_id);
+      CREATE INDEX bookings_event_id_idx ON bookings (event_id);
+    `,
+  },
 ]

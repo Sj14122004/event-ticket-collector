@@ -125,7 +125,25 @@ export class PgEventRepository implements EventRepository {
     await this.pool.query('UPDATE events SET seats_total = seats_total + $2, seats_available = seats_available + $2 WHERE id = $1', [id, seats])
   }
 
-  async delete(id: string): Promise<void> {
-    await this.pool.query('DELETE FROM events WHERE id = $1', [id])
+  async delete(id: string): Promise<boolean> {
+    const client = await this.pool.connect()
+    try {
+      await client.query('BEGIN')
+      // Locking the event makes a booking in flight finish (or wait) before we look.
+      await client.query('SELECT 1 FROM events WHERE id = $1 FOR UPDATE', [id])
+      const { rowCount } = await client.query(`SELECT 1 FROM bookings WHERE event_id = $1 AND status = 'confirmed' LIMIT 1`, [id])
+      if (rowCount) {
+        await client.query('ROLLBACK')
+        return false
+      }
+      await client.query('DELETE FROM events WHERE id = $1', [id])
+      await client.query('COMMIT')
+      return true
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
   }
 }

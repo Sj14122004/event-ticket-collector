@@ -13,7 +13,8 @@ export interface EventRouterDependencies {
   writeLimiter: RequestHandler
 }
 
-const actorOf = (res: Response): Actor => {
+/** The signed-in user, from the claims requireAuth stored. */
+export const actorOf = (res: Response): Actor => {
   const { userId, role } = res.locals.auth as TokenClaims
   return { id: userId, role }
 }

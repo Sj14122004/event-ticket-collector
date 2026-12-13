@@ -82,7 +82,8 @@ export interface EventRepository {
   /** Throws EventCodeTakenError if the new code is in use. */
   update(id: string, changes: EventChanges): Promise<void>
   addSeats(id: string, seats: number): Promise<void>
-  delete(id: string): Promise<void>
+  /** Returns false, deleting nothing, while the event has confirmed bookings. */
+  delete(id: string): Promise<boolean>
 }
 
 export interface VenueRepository {

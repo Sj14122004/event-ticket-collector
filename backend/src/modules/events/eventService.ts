@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { EventCodeTakenError, ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors'
+import { EventCodeTakenError, EventHasBookingsError, ForbiddenError, NotFoundError, ValidationError } from '../../shared/errors'
 import type {
   Actor,
   City,
@@ -138,7 +138,7 @@ export class EventService {
 
   async remove(actor: Actor, id: string): Promise<void> {
     await this.requireOwnEvent(actor, id)
-    await this.deps.events.delete(id)
+    if (!(await this.deps.events.delete(id))) throw new EventHasBookingsError()
   }
 
   cities(): Promise<City[]> {

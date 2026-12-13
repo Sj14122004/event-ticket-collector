@@ -112,6 +112,30 @@ export class EventCodeTakenError extends AppError {
   }
 }
 
+export class SoldOutError extends AppError {
+  constructor() {
+    super(409, 'SOLD_OUT', 'There aren’t enough seats left for that many tickets.')
+  }
+}
+
+export class EventStartedError extends AppError {
+  constructor() {
+    super(409, 'EVENT_STARTED', 'This event has already started.')
+  }
+}
+
+export class BookingAlreadyCancelledError extends AppError {
+  constructor() {
+    super(409, 'ALREADY_CANCELLED', 'This booking is already cancelled.')
+  }
+}
+
+export class EventHasBookingsError extends AppError {
+  constructor() {
+    super(409, 'EVENT_HAS_BOOKINGS', 'People have booked this event. It can’t be deleted while their bookings stand.')
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor() {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')
