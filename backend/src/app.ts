@@ -1,4 +1,6 @@
 import { buildClubRouter } from './modules/clubs/clubRoutes'
+import { buildReviewRouter } from './modules/reviews/reviewRoutes'
+import type { ReviewService } from './modules/reviews/reviewService'
 import type { ClubService } from './modules/clubs/clubService'
 import compression from 'compression'
 import cookieParser from 'cookie-parser'
@@ -52,6 +54,7 @@ export interface AppDependencies {
   insightsService?: InsightsService
   assistantService?: AssistantService
   clubService?: ClubService
+  reviewService?: ReviewService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -125,6 +128,7 @@ export function createApp(deps: AppDependencies) {
   }
   if (deps.eventService) app.use('/api', buildEventRouter({ eventService: deps.eventService, tokens: deps.tokens, writeLimiter }))
   if (deps.clubService) app.use('/api', buildClubRouter({ clubService: deps.clubService, tokens: deps.tokens }))
+  if (deps.reviewService) app.use('/api', buildReviewRouter({ reviewService: deps.reviewService, tokens: deps.tokens, writeLimiter }))
   if (deps.notifications) {
     app.use('/api/notifications', buildNotificationRouter({ notifications: deps.notifications, tokens: deps.tokens, writeLimiter }))
   }

@@ -376,4 +376,22 @@ export const migrations: Migration[] = [
       ON CONFLICT DO NOTHING;
     `,
   },
+  {
+    name: '017_reviews',
+    sql: `
+      -- Star ratings (1 to 5) with an optional comment, on an event or on a club. One per person each.
+      CREATE TABLE reviews (
+        id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        event_id   uuid REFERENCES events (id) ON DELETE CASCADE,
+        club_id    uuid REFERENCES clubs (venue_id) ON DELETE CASCADE,
+        rating     smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        comment    text NOT NULL DEFAULT '' CHECK (char_length(comment) <= 1000),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        CHECK (num_nonnulls(event_id, club_id) = 1)
+      );
+      CREATE UNIQUE INDEX reviews_event_user_key ON reviews (event_id, user_id) WHERE event_id IS NOT NULL;
+      CREATE UNIQUE INDEX reviews_club_user_key ON reviews (club_id, user_id) WHERE club_id IS NOT NULL;
+    `,
+  },
 ]

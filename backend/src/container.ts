@@ -1,5 +1,7 @@
 import { ClubService } from './modules/clubs/clubService'
 import { PgClubRepository } from './modules/clubs/pgClubRepository'
+import { PgReviewRepository } from './modules/reviews/pgReviewRepository'
+import { ReviewService } from './modules/reviews/reviewService'
 import { OAuth2Client } from 'google-auth-library'
 import type { Pool } from 'pg'
 import { createApp } from './app'
@@ -115,6 +117,7 @@ export function buildApplication({ config, pool, emails, payments }: Application
     insightsService,
     assistantService,
     clubService: new ClubService({ clubs: new PgClubRepository(pool), events: eventService }),
+    reviewService: new ReviewService({ reviews: new PgReviewRepository(pool) }),
     splitService: new SplitService({ splits: new PgSplitRepository(pool), notifier: notifications }),
     bookingService,
     tokens,
