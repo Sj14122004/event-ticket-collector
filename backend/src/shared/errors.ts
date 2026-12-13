@@ -33,3 +33,15 @@ export class CaptchaRequiredError extends AppError {
     super(403, 'CAPTCHA_REQUIRED', 'Confirm you are not a robot to continue.', { captchaRequired: true })
   }
 }
+
+export class InvalidTokenError extends AppError {
+  constructor() {
+    super(400, 'INVALID_OR_EXPIRED_TOKEN', 'This link is invalid or has expired. Request a new one.')
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  constructor(message = 'Log in to continue.') {
+    super(401, 'UNAUTHORIZED', message)
+  }
+}
