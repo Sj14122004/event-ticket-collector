@@ -21,13 +21,30 @@ export interface BookingRouterDependencies {
   writeLimiter: RequestHandler
 }
 
-/** Booking, listing and cancelling. Every route needs a session. */
+/** Booking, paying, listing and cancelling. Every route needs a session (Stripe's webhook is in app.ts). */
 export function buildBookingRouter({ bookingService, tokens, writeLimiter }: BookingRouterDependencies): Router {
   const router = Router()
   router.use(requireAuth(tokens))
 
   router.post('/events/:id/book', writeLimiter, async (req, res) => {
     res.status(201).json({ booking: await bookingService.book(actorOf(res), req.params.id, parseInput(bookSchema, req.body)) })
+  })
+
+  router.get('/payments/config', (_req, res) => {
+    res.json({ payments: { enabled: bookingService.paymentsEnabled } })
+  })
+
+  router.post('/events/:id/checkout', writeLimiter, async (req, res) => {
+    res.status(201).json(await bookingService.checkout(actorOf(res), req.params.id, parseInput(bookSchema, req.body)))
+  })
+
+  router.post('/bookings/:id/payment/sync', writeLimiter, async (req, res) => {
+    res.json({ booking: await bookingService.syncPayment(actorOf(res), req.params.id) })
+  })
+
+  router.post('/bookings/:id/payment/abandon', writeLimiter, async (req, res) => {
+    await bookingService.abandonPayment(actorOf(res), req.params.id)
+    res.status(204).end()
   })
 
   router.get('/bookings/me', async (_req, res) => {

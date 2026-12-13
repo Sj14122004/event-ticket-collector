@@ -67,6 +67,9 @@ const schema = z
       .optional()
       .transform((value) => value?.replace(/\s+/g, '') || undefined),
     EMAIL_FROM: optionalText,
+    /** Stripe card payments. Without a secret key, tickets are booked without payment. */
+    STRIPE_SECRET_KEY: optionalText,
+    STRIPE_WEBHOOK_SECRET: optionalText,
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.TURNSTILE_SECRET_KEY, {
     path: ['TURNSTILE_SECRET_KEY'],
@@ -87,6 +90,14 @@ const schema = z
   .refine((env) => !env.SMTP_PASS || env.SMTP_USER, {
     path: ['SMTP_USER'],
     message: 'is required when SMTP_PASS is set',
+  })
+  .refine((env) => !env.STRIPE_SECRET_KEY || /^(sk|rk)_(test|live)_/.test(env.STRIPE_SECRET_KEY), {
+    path: ['STRIPE_SECRET_KEY'],
+    message: 'must be a Stripe secret key (sk_test_… or sk_live_…), not the publishable pk_ key',
+  })
+  .refine((env) => !env.STRIPE_WEBHOOK_SECRET || env.STRIPE_SECRET_KEY, {
+    path: ['STRIPE_SECRET_KEY'],
+    message: 'is required when STRIPE_WEBHOOK_SECRET is set',
   })
   .refine((env) => splitList(env.RP_ORIGIN).every((origin) => isOriginOnDomain(origin, env.RP_ID)), {
     path: ['RP_ORIGIN'],
@@ -172,6 +183,8 @@ export function loadConfig(rawEnv: Record<string, string | undefined> = process.
       e.SMTP_USER && e.SMTP_PASS
         ? { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.EMAIL_FROM ?? `Encore <${e.SMTP_USER}>` }
         : undefined,
+    /** Stripe Checkout, when a secret key is set. */
+    stripe: e.STRIPE_SECRET_KEY ? { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET } : undefined,
     /** The passkey relying party (see PasskeyService). */
     relyingParty: { id: e.RP_ID, name: e.RP_NAME, origins: splitList(e.RP_ORIGIN) },
   }

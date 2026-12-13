@@ -63,7 +63,7 @@ export class PgBookingRepository implements BookingRepository {
     this.pool = pool
   }
 
-  async book({ userId, eventId, tickets, promo, passCode }: NewBooking): Promise<BookOutcome> {
+  async book({ userId, eventId, tickets, promo, passCode, holdUntil }: NewBooking): Promise<BookOutcome> {
     if (!isUuid(eventId)) return { kind: 'not-found' }
     return this.inTransaction(async (client) => {
       // The row lock queues concurrent bookings for this event, so seats can't be oversold.
@@ -73,17 +73,18 @@ export class PgBookingRepository implements BookingRepository {
       )
       const event = rows[0]
       if (!event) return { kind: 'not-found' }
+      const seatsAvailable = event.seats_available + (await this.releaseLapsedHolds(client, eventId))
       if (event.started) return { kind: 'started' }
-      if (event.seats_available < tickets) return { kind: 'sold-out' }
+      if (seatsAvailable < tickets) return { kind: 'sold-out' }
 
       const unit = toPaise(Number(event.price))
       const discount = promo ? Math.round((unit * tickets * promo.percentOff) / 100) : 0
       const total = unit * tickets - discount
       await client.query('UPDATE events SET seats_available = seats_available - $2 WHERE id = $1', [eventId, tickets])
       const inserted = await client.query<{ id: string }>(
-        `INSERT INTO bookings (user_id, event_id, tickets, unit_price, discount, total_price, promo_code, pass_code)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [userId, eventId, tickets, unit / 100, discount / 100, total / 100, promo?.code ?? null, passCode],
+        `INSERT INTO bookings (user_id, event_id, tickets, unit_price, discount, total_price, promo_code, pass_code, status, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [userId, eventId, tickets, unit / 100, discount / 100, total / 100, promo?.code ?? null, passCode, holdUntil ? 'pending' : 'confirmed', holdUntil ?? null],
       )
       return { kind: 'booked', id: inserted.rows[0].id }
     })
@@ -96,7 +97,11 @@ export class PgBookingRepository implements BookingRepository {
   }
 
   async listForUser(userId: string): Promise<BookingView[]> {
-    const { rows } = await this.pool.query<BookingRow>(`${SELECT} WHERE b.user_id = $1 ORDER BY e.starts_at, b.created_at`, [userId])
+    // Unpaid holds aren't tickets yet, so they aren't listed.
+    const { rows } = await this.pool.query<BookingRow>(
+      `${SELECT} WHERE b.user_id = $1 AND b.status IN ('confirmed', 'cancelled') ORDER BY e.starts_at, b.created_at`,
+      [userId],
+    )
     return rows.map(toView)
   }
 
@@ -110,7 +115,7 @@ export class PgBookingRepository implements BookingRepository {
         [id, userId],
       )
       const booking = rows[0]
-      if (!booking) return { kind: 'not-found' }
+      if (!booking || booking.status === 'pending' || booking.status === 'expired') return { kind: 'not-found' }
       if (booking.status === 'cancelled') return { kind: 'already-cancelled' }
       if (booking.started) return { kind: 'started' }
 
@@ -118,6 +123,59 @@ export class PgBookingRepository implements BookingRepository {
       await client.query('UPDATE events SET seats_available = seats_available + $2 WHERE id = $1', [booking.event_id, booking.tickets])
       return { kind: 'cancelled' }
     })
+  }
+
+  async attachPaymentSession(id: string, sessionId: string): Promise<void> {
+    await this.pool.query('UPDATE bookings SET payment_session_id = $2 WHERE id = $1', [id, sessionId])
+  }
+
+  async paymentOf(id: string, userId: string): Promise<{ status: BookingStatus; sessionId: string | null } | null> {
+    if (!isUuid(id)) return null
+    const { rows } = await this.pool.query<{ status: BookingStatus; payment_session_id: string | null }>(
+      'SELECT status, payment_session_id FROM bookings WHERE id = $1 AND user_id = $2',
+      [id, userId],
+    )
+    return rows[0] ? { status: rows[0].status, sessionId: rows[0].payment_session_id } : null
+  }
+
+  async confirmPayment(id: string): Promise<{ kind: 'confirmed'; userId: string } | { kind: 'unchanged'; status: BookingStatus | null }> {
+    if (!isUuid(id)) return { kind: 'unchanged', status: null }
+    const { rows } = await this.pool.query<{ user_id: string }>(
+      `UPDATE bookings SET status = 'confirmed', expires_at = NULL WHERE id = $1 AND status = 'pending' RETURNING user_id`,
+      [id],
+    )
+    if (rows[0]) return { kind: 'confirmed', userId: rows[0].user_id }
+    const current = await this.pool.query<{ status: BookingStatus }>('SELECT status FROM bookings WHERE id = $1', [id])
+    return { kind: 'unchanged', status: current.rows[0]?.status ?? null }
+  }
+
+  async releaseHold(id: string): Promise<boolean> {
+    if (!isUuid(id)) return false
+    return this.inTransaction(async (client) => {
+      // Lock the event before the booking, in the same order as book(), so the two can't deadlock.
+      await client.query('SELECT 1 FROM events WHERE id = (SELECT event_id FROM bookings WHERE id = $1) FOR UPDATE', [id])
+      const { rows } = await client.query<{ event_id: string; tickets: number }>(
+        `UPDATE bookings SET status = 'expired', expires_at = NULL WHERE id = $1 AND status = 'pending' RETURNING event_id, tickets`,
+        [id],
+      )
+      if (!rows[0]) return false
+      await client.query('UPDATE events SET seats_available = seats_available + $2 WHERE id = $1', [rows[0].event_id, rows[0].tickets])
+      return true
+    })
+  }
+
+  /** Gives back the seats of holds on this event whose time ran out, returning how many. Call with the event row locked. */
+  private async releaseLapsedHolds(client: PoolClient, eventId: string): Promise<number> {
+    const { rows } = await client.query<{ tickets: string | null }>(
+      `WITH lapsed AS (
+         UPDATE bookings SET status = 'expired', expires_at = NULL
+         WHERE event_id = $1 AND status = 'pending' AND expires_at <= now() RETURNING tickets
+       ) SELECT sum(tickets) AS tickets FROM lapsed`,
+      [eventId],
+    )
+    const seats = Number(rows[0]?.tickets ?? 0)
+    if (seats > 0) await client.query('UPDATE events SET seats_available = seats_available + $2 WHERE id = $1', [eventId, seats])
+    return seats
   }
 
   private async inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {

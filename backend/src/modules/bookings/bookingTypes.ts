@@ -1,6 +1,7 @@
 import type { EventCategory } from '../events/eventTypes'
 
-export type BookingStatus = 'confirmed' | 'cancelled'
+/** pending: seats held while the buyer pays; expired: the hold ran out or the payment was abandoned. */
+export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'expired'
 
 export interface BookingView {
   id: string
@@ -30,6 +31,8 @@ export interface NewBooking {
   tickets: number
   promo: { code: string; percentOff: number } | null
   passCode: string
+  /** Hold the seats as a pending booking until then, waiting for payment. Without it the booking is confirmed at once. */
+  holdUntil?: Date
 }
 
 export type BookOutcome = { kind: 'booked'; id: string } | { kind: 'not-found' } | { kind: 'started' } | { kind: 'sold-out' }
@@ -41,6 +44,13 @@ export interface BookingRepository {
   /** Only the owner's booking: anyone else's is "not found". */
   find(id: string, userId: string): Promise<BookingView | null>
   listForUser(userId: string): Promise<BookingView[]>
-  /** Marks it cancelled and gives the seats back, in one transaction. */
+  /** Marks a confirmed booking cancelled and gives the seats back, in one transaction. */
   cancel(id: string, userId: string): Promise<CancelOutcome>
+  attachPaymentSession(id: string, sessionId: string): Promise<void>
+  /** The owner's booking status and its payment session, or null if it isn't theirs. */
+  paymentOf(id: string, userId: string): Promise<{ status: BookingStatus; sessionId: string | null } | null>
+  /** Pending -> confirmed. Anything else (already confirmed, expired, unknown) changes nothing. */
+  confirmPayment(id: string): Promise<{ kind: 'confirmed'; userId: string } | { kind: 'unchanged'; status: BookingStatus | null }>
+  /** Pending -> expired, giving the seats back. Returns false if it wasn't pending. */
+  releaseHold(id: string): Promise<boolean>
 }

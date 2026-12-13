@@ -262,4 +262,15 @@ export const migrations: Migration[] = [
       ALTER TABLE users ALTER COLUMN theme SET DEFAULT 'dark';
     `,
   },
+  {
+    name: '014_booking_payments',
+    sql: `
+      -- Paid bookings start "pending": the seats are held until Stripe confirms payment or the hold runs out.
+      ALTER TABLE bookings DROP CONSTRAINT bookings_status_check;
+      ALTER TABLE bookings ADD CONSTRAINT bookings_status_check CHECK (status IN ('pending', 'confirmed', 'cancelled', 'expired'));
+      ALTER TABLE bookings ADD COLUMN payment_session_id text UNIQUE;
+      ALTER TABLE bookings ADD COLUMN expires_at timestamptz;
+      CREATE INDEX bookings_pending_idx ON bookings (event_id, expires_at) WHERE status = 'pending';
+    `,
+  },
 ]

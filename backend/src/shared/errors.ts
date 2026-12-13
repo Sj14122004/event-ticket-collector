@@ -159,3 +159,21 @@ export class TooManyRequestsError extends AppError {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')
   }
 }
+
+export class PaymentRequiredError extends AppError {
+  constructor() {
+    super(402, 'PAYMENT_REQUIRED', 'Tickets are paid for at checkout.')
+  }
+}
+
+export class PaymentsOffError extends AppError {
+  constructor() {
+    super(503, 'PAYMENTS_OFF', 'Card payments aren’t set up on this server.')
+  }
+}
+
+export class InvalidWebhookError extends AppError {
+  constructor() {
+    super(400, 'INVALID_WEBHOOK', 'That webhook isn’t signed by Stripe.')
+  }
+}

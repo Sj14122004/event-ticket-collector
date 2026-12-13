@@ -6,6 +6,8 @@ import { checkDatabase } from './db/pool'
 import { AuthService } from './modules/auth/authService'
 import { PlaceholderCaptchaVerifier, TurnstileCaptchaVerifier, type CaptchaVerifier } from './modules/auth/captchaVerifier'
 import { ConsoleEmailSender, SmtpEmailSender, type EmailSender } from './modules/auth/emailSender'
+import type { PaymentGateway } from './modules/payments/paymentGateway'
+import { StripePaymentGateway } from './modules/payments/stripePaymentGateway'
 import { GoogleOAuthSignIn, UnconfiguredGoogleSignIn, type GoogleSignIn } from './modules/auth/googleSignIn'
 import { PasskeyService } from './modules/auth/passkeyService'
 import { ScryptPasswordHasher } from './modules/auth/passwordHasher'
@@ -32,10 +34,12 @@ export interface ApplicationDependencies {
   pool: Pool
   /** Defaults to SMTP when configured, otherwise printing emails to the log. */
   emails?: EmailSender
+  /** Defaults to Stripe when a secret key is configured, otherwise no payments. */
+  payments?: PaymentGateway
 }
 
 /** Composition root: the one place that picks concrete implementations and wires them together. */
-export function buildApplication({ config, pool, emails }: ApplicationDependencies) {
+export function buildApplication({ config, pool, emails, payments }: ApplicationDependencies) {
   const tokens = new JwtTokenService(config.jwtSecret)
   const captcha: CaptchaVerifier = config.turnstileSecretKey
     ? new TurnstileCaptchaVerifier(config.turnstileSecretKey)
@@ -77,7 +81,13 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
   const settingsService = new SettingsService({ pool, users, venues, hasher, notifier: notifications })
 
   const insightsService = new InsightsService({ pool })
-  const bookingService = new BookingService({ bookings: new PgBookingRepository(pool), notifier: notifications })
+  const bookingService = new BookingService({
+    bookings: new PgBookingRepository(pool),
+    notifier: notifications,
+    payments: payments ?? (config.stripe ? StripePaymentGateway.connect(config.stripe) : undefined),
+    appUrl: config.appUrl,
+    emailOf: async (userId) => (await users.findById(userId))?.email,
+  })
   const assistantService = new AssistantService({
     sources: {
       searchEvents: (viewer, filters) => eventService.search(viewer, filters),

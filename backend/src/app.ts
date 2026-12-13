@@ -82,6 +82,17 @@ export function createApp(deps: AppDependencies) {
   app.use(cors({ origin: frontendOrigins, credentials: true }))
   app.use(rejectCrossSiteWrites(frontendOrigins))
   app.use(cookieParser())
+
+  // Stripe signs the exact bytes it sends, so its webhook reads the raw body, before the JSON parser. No session: the signature is the check.
+  const bookingService = deps.bookingService
+  if (bookingService) {
+    app.post('/api/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }), async (req, res) => {
+      const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)
+      await bookingService.handlePaymentWebhook(body, req.get('stripe-signature') ?? '')
+      res.json({ received: true })
+    })
+  }
+
   app.use(express.json({ limit: '10kb' }))
 
   app.get('/api/health', async (_req, res) => {
