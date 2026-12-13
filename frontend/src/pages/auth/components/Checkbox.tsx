@@ -12,7 +12,7 @@ export function Checkbox({ id, checked, onChange, error, children }: CheckboxPro
   const errorId = `${id}-error`
   return (
     <div>
-      <div className="flex min-h-11 items-center gap-3">
+      <div className="flex min-h-8 items-center gap-3">
         <input
           id={id}
           type="checkbox"

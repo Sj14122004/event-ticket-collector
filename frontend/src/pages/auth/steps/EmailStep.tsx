@@ -49,7 +49,7 @@ export function EmailStep({ initialEmail, onEmailChecked, onProviderSignIn }: Em
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SocialButtons loadingProvider={providerLoading} disabled={busy} onSelect={handleProvider} />
 
       <div className="flex items-center gap-3 text-sm text-zinc-500">

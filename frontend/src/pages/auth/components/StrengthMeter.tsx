@@ -7,7 +7,7 @@ export function StrengthMeter({ password }: { password: string }) {
   if (!password) return null
   const { score, label } = getPasswordStrength(password)
   return (
-    <div className="mt-2 flex items-center gap-3">
+    <div className="mt-1.5 flex items-center gap-3">
       <div className="grid flex-1 grid-cols-4 gap-1.5" aria-hidden="true">
         {[1, 2, 3, 4].map((bar) => (
           <span key={bar} className={`h-1.5 rounded-full transition-colors ${bar <= score ? barColours[score] : 'bg-zinc-200'}`} />

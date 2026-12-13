@@ -66,10 +66,10 @@ export function CreateAccountStep({ email, onEditEmail, onSwitchToLogin, onSigne
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <EmailBadge email={email} onEdit={onEditEmail} />
 
-      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="space-y-3">
         <TextField
           id="full-name"
           label="Full name"

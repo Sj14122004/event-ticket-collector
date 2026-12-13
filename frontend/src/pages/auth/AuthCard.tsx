@@ -155,20 +155,20 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
   const stepKey = step === 'details' ? `details-${mode}` : step
 
   return (
-    <div className="w-full max-w-md md:rounded-2xl md:border md:border-zinc-200 md:bg-white md:p-10 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.85)]">
+    <div className="w-full max-w-md md:rounded-2xl md:border md:border-zinc-200 md:bg-white md:px-9 md:py-7 md:shadow-[0_40px_120px_-20px_rgba(0,0,0,0.85)]">
       <Logo tone="dark" />
       <h1 className="sr-only">{mode === 'login' ? 'Log in to Encore' : 'Sign up for Encore'}</h1>
 
       {showToggle && (
-        <div className="mt-7">
+        <div className="mt-4">
           <ModeToggle mode={mode} onChange={handleModeChange} />
         </div>
       )}
 
-      <p aria-live="polite" className="mt-7 text-2xl font-bold leading-snug tracking-tight text-zinc-900">{tagline}</p>
+      <p aria-live="polite" className="mt-5 text-[22px] font-bold leading-snug tracking-tight text-zinc-900">{tagline}</p>
       {subtitle && <p className="mt-1.5 text-zinc-600">{subtitle}</p>}
 
-      <div key={stepKey} className={`mt-6 ${direction === 'forward' ? 'step-in-forward' : 'step-in-back'}`}>
+      <div key={stepKey} className={`mt-4 ${direction === 'forward' ? 'step-in-forward' : 'step-in-back'}`}>
         {renderStep()}
       </div>
     </div>

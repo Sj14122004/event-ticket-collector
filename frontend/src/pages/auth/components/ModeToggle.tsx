@@ -15,7 +15,7 @@ export function ModeToggle({ mode, onChange }: { mode: AuthMode; onChange: (mode
           type="button"
           aria-pressed={mode === option.mode}
           onClick={() => onChange(option.mode)}
-          className={`h-11 rounded-lg text-sm font-semibold transition-colors ${
+          className={`h-10 rounded-lg text-sm font-semibold transition-colors ${
             mode === option.mode ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600 hover:text-zinc-900'
           }`}
         >

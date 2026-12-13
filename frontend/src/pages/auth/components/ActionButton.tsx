@@ -14,14 +14,14 @@ interface ActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean
 }
 
-/** Full-width, 48px-tall button used for every action in the auth card. */
+/** Full-width, 44px-tall button used for every action in the auth card. */
 export function ActionButton({ variant = 'primary', loading = false, disabled, className = '', children, ...rest }: ActionButtonProps) {
   return (
     <button
       {...rest}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-lg px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${variantStyles[variant]} ${className}`}
+      className={`inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-lg px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${variantStyles[variant]} ${className}`}
     >
       {loading && <Spinner />}
       {children}
