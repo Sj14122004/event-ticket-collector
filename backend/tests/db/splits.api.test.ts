@@ -27,7 +27,7 @@ describe('bill splits API', () => {
   })
   beforeEach(async () => {
     await db.reset()
-    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '' })
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', ADMIN_EMAILS: 'priya@example.com', TURNSTILE_SECRET_KEY: '' })
     api = request(buildApplication({ config, pool: db.pool, emails: new RecordingEmailSender() }))
     priya = await signUp('Priya Kumar', 'priya@example.com')
     ravi = await signUp('Ravi Shah', 'ravi@example.com')

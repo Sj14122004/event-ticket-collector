@@ -21,7 +21,7 @@ describe('BookingService on PostgreSQL', () => {
   let people: Awaited<ReturnType<typeof createPeople>>
   let venue: string
 
-  const addEvent = async (seats = 10, price = 1000) => (await events.create(people.priya, eventInput(venue, { code: undefined, seats, price }))).id
+  const addEvent = async (seats = 10, price = 1000) => (await events.create(people.admin, eventInput(venue, { code: undefined, seats, price }))).id
 
   /** An event that started an hour ago, put straight in the table (the service refuses past dates). */
   const addPastEvent = async () => {
@@ -156,9 +156,9 @@ describe('BookingService on PostgreSQL', () => {
       const eventId = await addEvent()
       const booking = await bookings.book(people.ravi, eventId, { tickets: 1 })
 
-      await expect(events.remove(people.priya, eventId)).rejects.toThrow(EventHasBookingsError)
+      await expect(events.remove(people.admin, eventId)).rejects.toThrow(EventHasBookingsError)
       await bookings.cancel(people.ravi, booking.id)
-      await events.remove(people.priya, eventId)
+      await events.remove(people.admin, eventId)
       await expect(events.get(people.priya, eventId)).rejects.toThrow(NotFoundError)
     })
   })

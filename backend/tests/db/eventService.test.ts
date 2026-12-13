@@ -25,8 +25,8 @@ describe('EventService on PostgreSQL', () => {
   afterAll(() => db.close())
 
   describe('adding events', () => {
-    it('lets any signed-in user add an event, which is then listed as upcoming', async () => {
-      const created = await events.create(people.priya, eventInput(mumbai))
+    it('lets an admin add an event, which is then listed as upcoming', async () => {
+      const created = await events.create(people.admin, eventInput(mumbai))
 
       expect(created).toMatchObject({
         code: 'NEON-LIVE',
@@ -45,32 +45,37 @@ describe('EventService on PostgreSQL', () => {
       expect(listed.find((event) => event.id === created.id)?.isMine).toBe(false)
     })
 
+    it('refuses to let anyone but an admin add an event', async () => {
+      await expect(events.create(people.priya, eventInput(mumbai))).rejects.toBeInstanceOf(ForbiddenError)
+      expect(await events.listUpcoming(people.priya)).toEqual([])
+    })
+
     it('refuses a second event with the same code, whatever its case', async () => {
-      await events.create(people.priya, eventInput(mumbai))
-      await expect(events.create(people.ravi, eventInput(mumbai, { code: 'neon-live' }))).rejects.toBeInstanceOf(EventCodeTakenError)
+      await events.create(people.admin, eventInput(mumbai))
+      await expect(events.create(people.admin, eventInput(mumbai, { code: 'neon-live' }))).rejects.toBeInstanceOf(EventCodeTakenError)
     })
 
     it('makes up a unique code when none is given', async () => {
-      const first = await events.create(people.priya, eventInput(mumbai, { code: undefined }))
-      const second = await events.create(people.priya, eventInput(mumbai, { code: undefined }))
+      const first = await events.create(people.admin, eventInput(mumbai, { code: undefined }))
+      const second = await events.create(people.admin, eventInput(mumbai, { code: undefined }))
       expect(first.code).toMatch(/^[A-Z0-9-]{6,}$/)
       expect(second.code).not.toBe(first.code)
     })
 
     it('refuses an event that has already started', async () => {
-      await expect(events.create(people.priya, eventInput(mumbai, { startsAt: inDays(-1) }))).rejects.toBeInstanceOf(ValidationError)
+      await expect(events.create(people.admin, eventInput(mumbai, { startsAt: inDays(-1) }))).rejects.toBeInstanceOf(ValidationError)
     })
 
     it('refuses a venue that does not exist', async () => {
-      await expect(events.create(people.priya, eventInput('00000000-0000-4000-8000-000000000000'))).rejects.toBeInstanceOf(ValidationError)
+      await expect(events.create(people.admin, eventInput('00000000-0000-4000-8000-000000000000'))).rejects.toBeInstanceOf(ValidationError)
     })
   })
 
   describe('listing and searching', () => {
     beforeEach(async () => {
-      await events.create(people.priya, eventInput(mumbai, { code: 'JAZZ', name: 'Midnight Brass Jazz', category: 'concert', price: 800, startsAt: inDays(3) }))
-      await events.create(people.priya, eventInput(delhi, { code: 'DERBY', name: 'City Derby Final', category: 'sports', price: 550, startsAt: inDays(12) }))
-      await events.create(people.priya, eventInput(mumbai, { code: 'LAUGH', name: 'Laughter and Lament', category: 'comedy', price: 300, startsAt: inDays(6) }))
+      await events.create(people.admin, eventInput(mumbai, { code: 'JAZZ', name: 'Midnight Brass Jazz', category: 'concert', price: 800, startsAt: inDays(3) }))
+      await events.create(people.admin, eventInput(delhi, { code: 'DERBY', name: 'City Derby Final', category: 'sports', price: 550, startsAt: inDays(12) }))
+      await events.create(people.admin, eventInput(mumbai, { code: 'LAUGH', name: 'Laughter and Lament', category: 'comedy', price: 300, startsAt: inDays(6) }))
       // An event that has already happened, put straight into the table.
       await db.pool.query(
         `INSERT INTO events (code, name, category, venue_id, starts_at, price, seats_total, seats_available)
@@ -112,35 +117,39 @@ describe('EventService on PostgreSQL', () => {
   describe('changing events', () => {
     let eventId: string
     beforeEach(async () => {
-      eventId = (await events.create(people.priya, eventInput(mumbai))).id
+      eventId = (await events.create(people.admin, eventInput(mumbai))).id
     })
 
-    it('lets the creator update their event', async () => {
-      const updated = await events.update(people.priya, eventId, { name: 'Neon Tides: Encore', price: 1999 })
+    it('lets an admin update an event', async () => {
+      const updated = await events.update(people.admin, eventId, { name: 'Neon Tides: Encore', price: 1999 })
       expect(updated).toMatchObject({ name: 'Neon Tides: Encore', price: 1999, code: 'NEON-LIVE' })
     })
 
-    it('lets an admin update anyone’s event', async () => {
-      await expect(events.update(people.admin, eventId, { name: 'Renamed' })).resolves.toMatchObject({ name: 'Renamed' })
-    })
-
-    it('stops anyone else from changing, adding seats to or deleting it', async () => {
+    it('stops normal users from changing, adding seats to or deleting it', async () => {
       await expect(events.update(people.ravi, eventId, { name: 'Mine now' })).rejects.toBeInstanceOf(ForbiddenError)
       await expect(events.addSeats(people.ravi, eventId, 10)).rejects.toBeInstanceOf(ForbiddenError)
       await expect(events.remove(people.ravi, eventId)).rejects.toBeInstanceOf(ForbiddenError)
     })
 
+    it('stops a normal user even from changing an event they added before events became admin-only', async () => {
+      await db.pool.query('UPDATE events SET created_by = $2 WHERE id = $1', [eventId, people.priya.id])
+
+      await expect(events.update(people.priya, eventId, { name: 'Mine now' })).rejects.toBeInstanceOf(ForbiddenError)
+      await expect(events.addSeats(people.priya, eventId, 10)).rejects.toBeInstanceOf(ForbiddenError)
+      await expect(events.remove(people.priya, eventId)).rejects.toBeInstanceOf(ForbiddenError)
+    })
+
     it('refuses to take another event’s code', async () => {
-      await events.create(people.ravi, eventInput(mumbai, { code: 'TAKEN' }))
-      await expect(events.update(people.priya, eventId, { code: 'taken' })).rejects.toBeInstanceOf(EventCodeTakenError)
+      await events.create(people.admin, eventInput(mumbai, { code: 'TAKEN' }))
+      await expect(events.update(people.admin, eventId, { code: 'taken' })).rejects.toBeInstanceOf(EventCodeTakenError)
     })
 
     it('adds seats to both the total and what is still available', async () => {
-      await expect(events.addSeats(people.priya, eventId, 50)).resolves.toMatchObject({ seatsTotal: 250, seatsAvailable: 250 })
+      await expect(events.addSeats(people.admin, eventId, 50)).resolves.toMatchObject({ seatsTotal: 250, seatsAvailable: 250 })
     })
 
     it('deletes an event', async () => {
-      await events.remove(people.priya, eventId)
+      await events.remove(people.admin, eventId)
       await expect(events.get(people.priya, eventId)).rejects.toBeInstanceOf(NotFoundError)
     })
 
@@ -148,13 +157,13 @@ describe('EventService on PostgreSQL', () => {
       const missing = '00000000-0000-4000-8000-000000000000'
       await expect(events.get(people.priya, missing)).rejects.toBeInstanceOf(NotFoundError)
       await expect(events.get(people.priya, 'not-a-uuid')).rejects.toBeInstanceOf(NotFoundError)
-      await expect(events.update(people.priya, missing, { name: 'x' })).rejects.toBeInstanceOf(NotFoundError)
+      await expect(events.update(people.admin, missing, { name: 'x' })).rejects.toBeInstanceOf(NotFoundError)
     })
   })
 
   describe('venues', () => {
     it('lists only the cities that have an upcoming event, with their centres', async () => {
-      await events.create(people.priya, eventInput(mumbai))
+      await events.create(people.admin, eventInput(mumbai))
       await db.pool.query(
         `INSERT INTO events (code, name, category, venue_id, starts_at, price, seats_total, seats_available)
          VALUES ('OLD-SHOW', 'Old Show', 'concert', $1, now() - interval '1 day', 500, 10, 10)`,

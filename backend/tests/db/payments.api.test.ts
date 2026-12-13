@@ -35,7 +35,7 @@ describe('paying for tickets with Stripe Checkout', () => {
     await db.reset()
     payments = new FakePaymentGateway()
     emails = new RecordingEmailSender()
-    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '', APP_URL, CORS_ORIGIN: APP_URL })
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', ADMIN_EMAILS: 'priya@example.com', TURNSTILE_SECRET_KEY: '', APP_URL, CORS_ORIGIN: APP_URL })
     api = request(buildApplication({ config, pool: db.pool, emails, payments }))
     priya = await signUp('Priya Kumar', 'priya@example.com')
     ravi = await signUp('Ravi Shah', 'ravi@example.com')
@@ -211,7 +211,7 @@ describe('without Stripe configured', () => {
   })
   beforeEach(async () => {
     await db.reset()
-    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '', STRIPE_SECRET_KEY: '' })
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', ADMIN_EMAILS: 'ravi@example.com', TURNSTILE_SECRET_KEY: '', STRIPE_SECRET_KEY: '' })
     api = request(buildApplication({ config, pool: db.pool, emails: new RecordingEmailSender() }))
     ravi = cookiePairFrom(await api.post('/api/auth/register').send({ name: 'Ravi Shah', email: 'ravi@example.com', password: 'Encore@123' }).expect(201))
   })

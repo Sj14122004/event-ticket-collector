@@ -40,7 +40,7 @@ describe('clubs API', () => {
   })
   beforeEach(async () => {
     await db.reset()
-    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '' })
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', ADMIN_EMAILS: 'ravi@example.com', TURNSTILE_SECRET_KEY: '' })
     api = request(buildApplication({ config, pool: db.pool, emails: new RecordingEmailSender() }))
     ravi = cookiePairFrom(await api.post('/api/auth/register').send({ name: 'Ravi Shah', email: 'ravi@example.com', password: 'Encore@123' }).expect(201))
   })

@@ -17,7 +17,7 @@ describe('settings API', () => {
   })
   beforeEach(async () => {
     await db.reset()
-    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '' })
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', ADMIN_EMAILS: 'meera@example.com', TURNSTILE_SECRET_KEY: '' })
     api = request(buildApplication({ config, pool: db.pool, emails: new RecordingEmailSender() }))
     ravi = cookiePairFrom(await api.post('/api/auth/register').send({ name: 'Ravi Shah', email: 'ravi@example.com', password: 'Encore@123' }).expect(201))
   })
@@ -70,7 +70,8 @@ describe('settings API', () => {
 
     it('from my coordinates picks the nearest city that has an upcoming event', async () => {
       const mumbaiVenue = await venueIn(db.pool, 'Mumbai')
-      await api.post('/api/events').set('Cookie', ravi).send({
+      const meera = cookiePairFrom(await api.post('/api/auth/register').send({ name: 'Meera Iyer', email: 'meera@example.com', password: 'Encore@123' }).expect(201))
+      await api.post('/api/events').set('Cookie', meera).send({
         name: 'Neon Tides Live', category: 'concert', venueId: mumbaiVenue, startsAt: inDays(10).toISOString(), price: 1499, seats: 200,
       }).expect(201)
 

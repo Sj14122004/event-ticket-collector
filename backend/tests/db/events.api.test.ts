@@ -38,7 +38,7 @@ describe('events API', () => {
   })
   beforeEach(async () => {
     await db.reset()
-    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '' })
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', ADMIN_EMAILS: 'priya@example.com', TURNSTILE_SECRET_KEY: '' })
     api = request(buildApplication({ config, pool: db.pool, emails: new RecordingEmailSender() }))
     priya = await signUp('Priya Kumar', 'priya@example.com')
     ravi = await signUp('Ravi Shah', 'ravi@example.com')
@@ -69,12 +69,23 @@ describe('events API', () => {
   })
 
   describe('adding an event', () => {
-    it('lets any signed-in user add one and marks it as theirs', async () => {
+    it('lets an admin add one and marks it as theirs', async () => {
       const res = await api.post('/api/events').set('Cookie', priya).send(newEvent({ code: 'neon-live' })).expect(201)
 
       expect(res.body.event).toMatchObject({ code: 'NEON-LIVE', name: 'Neon Tides Live', isMine: true, seatsAvailable: 200, price: 1499 })
       const seenByRavi = await api.get(`/api/events/${res.body.event.id}`).set('Cookie', ravi).expect(200)
       expect(seenByRavi.body.event).toMatchObject({ id: res.body.event.id, isMine: false })
+    })
+
+    it('answers 403 to anyone who is not an admin, and adds nothing', async () => {
+      const res = await api.post('/api/events').set('Cookie', ravi).send(newEvent()).expect(403)
+      expect(res.body.error.code).toBe('FORBIDDEN')
+      expect((await api.get('/api/events').set('Cookie', ravi).expect(200)).body.events).toEqual([])
+    })
+
+    it('tells the app whether the signed-in user is an admin', async () => {
+      expect((await api.get('/api/auth/me').set('Cookie', priya).expect(200)).body.user.role).toBe('admin')
+      expect((await api.get('/api/auth/me').set('Cookie', ravi).expect(200)).body.user.role).toBe('user')
     })
 
     it('ignores attempts to set who created it', async () => {
@@ -99,7 +110,7 @@ describe('events API', () => {
 
     it('answers 409 for a code already in use', async () => {
       await addEvent(priya, { code: 'NEON-LIVE' })
-      const res = await api.post('/api/events').set('Cookie', ravi).send(newEvent({ code: 'neon-live' })).expect(409)
+      const res = await api.post('/api/events').set('Cookie', priya).send(newEvent({ code: 'neon-live' })).expect(409)
       expect(res.body.error.code).toBe('EVENT_CODE_TAKEN')
     })
   })
@@ -135,7 +146,7 @@ describe('events API', () => {
   })
 
   describe('changing an event', () => {
-    it('lets the creator edit, add seats and delete', async () => {
+    it('lets an admin edit, add seats and delete', async () => {
       const event = await addEvent(priya)
 
       const edited = await api.put(`/api/events/${event.id}`).set('Cookie', priya).send({ name: 'Neon Tides: Encore', price: 1599 }).expect(200)
@@ -146,7 +157,7 @@ describe('events API', () => {
       await api.get(`/api/events/${event.id}`).set('Cookie', priya).expect(404)
     })
 
-    it('answers 403 to anyone else', async () => {
+    it('answers 403 to anyone who is not an admin', async () => {
       const event = await addEvent(priya)
 
       for (const call of [
@@ -159,7 +170,7 @@ describe('events API', () => {
       }
     })
 
-    it('lets an admin change any event', async () => {
+    it('lets any admin change an event another admin added', async () => {
       const event = await addEvent(priya)
       await signUp('Ada Admin', 'admin@example.com')
       await db.pool.query(`UPDATE users SET role = 'admin' WHERE email = 'admin@example.com'`)
