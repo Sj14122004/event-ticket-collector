@@ -21,3 +21,15 @@ export class EmailTakenError extends AppError {
     super(409, 'EMAIL_TAKEN', 'An account with this email already exists.')
   }
 }
+
+export class InvalidCredentialsError extends AppError {
+  constructor(captchaRequired: boolean) {
+    super(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.', { captchaRequired })
+  }
+}
+
+export class CaptchaRequiredError extends AppError {
+  constructor() {
+    super(403, 'CAPTCHA_REQUIRED', 'Confirm you are not a robot to continue.', { captchaRequired: true })
+  }
+}
