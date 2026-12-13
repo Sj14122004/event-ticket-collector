@@ -1,10 +1,13 @@
 /**
  * Auth service: the only file the UI talks to for login and sign-up.
  *
- * Email, password, magic-link and reset calls go to the backend (/api/auth). In development
- * Vite proxies /api to the backend (see vite.config.ts); set VITE_API_URL to call another host.
- * Google, Apple and Passkey are still mocks: they need accounts with those providers first.
+ * Every call goes to the backend (/api/auth). In development Vite proxies /api to the backend
+ * (see vite.config.ts); set VITE_API_URL to call another host. Google sign-in also needs
+ * VITE_GOOGLE_CLIENT_ID. Apple and Passkey sign-in are not built yet.
  */
+import { GooglePopupClosedError, requestGoogleCode } from './googleIdentity'
+
+export { isGoogleSignInConfigured, preloadGoogleSignIn } from './googleIdentity'
 
 export interface AuthUser {
   id: string
@@ -157,21 +160,21 @@ export async function sendPasswordReset(email: string): Promise<void> {
   await request('/forgot-password', { email })
 }
 
-/* ----- Still mocked: need Google, Apple and WebAuthn (passkey) set-up first ----- */
-
-const fakeDelay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-export async function continueWithGoogle(): Promise<AuthUser> {
-  await fakeDelay(1200)
-  return { id: 'mock-google', name: 'Google User', email: 'google.user@example.com', role: 'user' }
-}
-
-export async function continueWithApple(): Promise<AuthUser> {
-  await fakeDelay(1200)
-  return { id: 'mock-apple', name: 'Apple User', email: 'apple.user@example.com', role: 'user' }
-}
-
-export async function signInWithPasskey(): Promise<AuthUser> {
-  await fakeDelay(1000)
-  return { id: 'mock-passkey', name: 'Passkey User', email: 'passkey.user@example.com', role: 'user' }
+/**
+ * Google sign-in: opens Google's popup, then the backend swaps the popup's one-time code for the
+ * user's Google profile and logs them in, creating the account the first time. The login is
+ * remembered. Call it straight from a click so the popup can open. Resolves with null when the
+ * person closes the popup.
+ */
+export async function continueWithGoogle(): Promise<{ user: AuthUser; isNewAccount: boolean } | null> {
+  let code: string
+  try {
+    code = await requestGoogleCode()
+  } catch (error) {
+    if (error instanceof GooglePopupClosedError) return null
+    throw new AuthError('UNKNOWN', error instanceof Error ? error.message : 'Google sign-in did not go through. Try again.')
+  }
+  const { token, user, isNewAccount } = await request<Session & { isNewAccount: boolean }>('/google', { code, rememberMe: true })
+  saveSession({ token, user }, true)
+  return { user, isNewAccount }
 }

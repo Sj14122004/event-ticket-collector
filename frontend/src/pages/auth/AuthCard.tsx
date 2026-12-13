@@ -1,18 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Logo } from '../../components/Logo'
-import {
-  continueWithApple,
-  continueWithGoogle,
-  signInWithPasskey,
-  type AuthUser,
-} from '../../services/authService'
+import type { AuthUser } from '../../services/authService'
 import { ModeToggle } from './components/ModeToggle'
 import { CreateAccountStep } from './steps/CreateAccountStep'
 import { EmailStep } from './steps/EmailStep'
 import { CheckIcon, InboxIcon, NoticeStep } from './steps/NoticeStep'
 import { PasswordStep } from './steps/PasswordStep'
-import type { AuthMode, SocialProvider } from './types'
+import type { AuthMode } from './types'
 import { ROBOT_CHECK_AFTER_FAILURES } from './validation'
 
 type Step = 'email' | 'details' | 'magic-link-sent' | 'reset-link-sent' | 'success'
@@ -28,12 +23,6 @@ const STEP_ORDER: Record<Step, number> = {
 
 const REDIRECT_DELAY_MS = 1600
 const AFTER_SIGN_IN_PATH = '/dashboard'
-
-const providerSignIn: Record<SocialProvider, () => Promise<AuthUser>> = {
-  google: continueWithGoogle,
-  apple: continueWithApple,
-  passkey: signInWithPasskey,
-}
 
 const subtitles: Record<AuthMode, Partial<Record<Step, string>>> = {
   login: { email: 'Log in with your email or a saved account.', details: 'Enter your password to log in.' },
@@ -99,7 +88,7 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
           <EmailStep
             initialEmail={email}
             onEmailChecked={handleEmailChecked}
-            onProviderSignIn={async (provider) => handleSignedIn(await providerSignIn[provider](), false)}
+            onSocialSignIn={handleSignedIn}
           />
         )
       case 'details':
