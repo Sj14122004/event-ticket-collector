@@ -14,6 +14,7 @@ describe('paying for tickets with Stripe Checkout', () => {
   let db: TestDatabase
   let api: ReturnType<typeof request>
   let payments: FakePaymentGateway
+  let emails: RecordingEmailSender
   let priya: string
   let ravi: string
   let eventId: string
@@ -33,8 +34,9 @@ describe('paying for tickets with Stripe Checkout', () => {
   beforeEach(async () => {
     await db.reset()
     payments = new FakePaymentGateway()
+    emails = new RecordingEmailSender()
     const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '', APP_URL, CORS_ORIGIN: APP_URL })
-    api = request(buildApplication({ config, pool: db.pool, emails: new RecordingEmailSender(), payments }))
+    api = request(buildApplication({ config, pool: db.pool, emails, payments }))
     priya = await signUp('Priya Kumar', 'priya@example.com')
     ravi = await signUp('Ravi Shah', 'ravi@example.com')
     const created = await api
@@ -166,6 +168,25 @@ describe('paying for tickets with Stripe Checkout', () => {
     await api.post(`/api/bookings/${bookingId}/cancel`).set('Cookie', ravi).expect(404)
   })
 
+  it('refunds a paid booking when it is cancelled, and tells the buyer by email and in the app', async () => {
+    const { bookingId } = (await startCheckout(ravi).expect(201)).body
+    await webhook({ kind: 'paid', bookingId }).expect(200)
+    emails.outbox.length = 0
+
+    const res = await api.post(`/api/bookings/${bookingId}/cancel`).set('Cookie', ravi).expect(200)
+
+    expect(res.body.refund).toEqual({ amount: 800, withinDays: 7 })
+    expect(payments.refunded).toEqual([payments.lastCheckout.sessionId])
+    expect(emails.outbox).toHaveLength(1)
+    const [mail] = emails.outbox
+    expect(mail.to).toBe('ravi@example.com')
+    expect(mail.subject).toBe('Your booking for Neon Tides Live is cancelled')
+    expect(mail.text).toContain('Hi Ravi')
+    expect(mail.text).toContain('Your refund of ₹800 will reach your original payment method within 7 days.')
+    const inbox = (await api.get('/api/notifications').set('Cookie', ravi).expect(200)).body.notifications
+    expect(inbox.find((n: { kind: string }) => n.kind === 'booking_cancelled').body).toContain('refund of ₹800 will reach your original payment method within 7 days')
+  })
+
   it('confirms free tickets without Stripe', async () => {
     const free = await api
       .post('/api/events')
@@ -199,6 +220,24 @@ describe('without Stripe configured', () => {
   it('tells the app that payments are off, so it books directly', async () => {
     const res = await api.get('/api/payments/config').set('Cookie', ravi).expect(200)
     expect(res.body).toEqual({ payments: { enabled: false } })
+  })
+
+  it('emails a cancellation without promising a refund when nothing was paid', async () => {
+    const emails = new RecordingEmailSender()
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', TURNSTILE_SECRET_KEY: '', STRIPE_SECRET_KEY: '' })
+    api = request(buildApplication({ config, pool: db.pool, emails }))
+    const created = await api
+      .post('/api/events')
+      .set('Cookie', ravi)
+      .send({ name: 'Neon Tides Live', category: 'concert', venueId: await venueIn(db.pool, 'Mumbai'), startsAt: inDays(5).toISOString(), price: 500, seats: 4 })
+      .expect(201)
+    const booked = await api.post(`/api/events/${created.body.event.id}/book`).set('Cookie', ravi).send({ tickets: 1 }).expect(201)
+
+    const res = await api.post(`/api/bookings/${booked.body.booking.id}/cancel`).set('Cookie', ravi).expect(200)
+
+    expect(res.body.refund).toBeNull()
+    expect(emails.outbox.map((mail) => mail.subject)).toEqual(['Your booking for Neon Tides Live is cancelled'])
+    expect(emails.outbox[0].text).not.toMatch(/refund/i)
   })
 
   it('has no checkout', async () => {

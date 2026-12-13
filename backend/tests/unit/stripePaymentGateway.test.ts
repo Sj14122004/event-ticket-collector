@@ -56,6 +56,23 @@ describe('StripePaymentGateway', () => {
     })
   })
 
+  describe('refunds', () => {
+    it("refunds the whole payment behind a checkout", async () => {
+      const refunds: unknown[] = []
+      const client = {
+        checkout: { sessions: { retrieve: async (id: string) => ({ id, payment_intent: 'pi_123' }) } },
+        refunds: {
+          create: async (params: unknown) => {
+            refunds.push(params)
+            return { id: 're_1' }
+          },
+        },
+      } as unknown as Stripe
+      await new StripePaymentGateway(client, WEBHOOK_SECRET).refund('cs_test_1')
+      expect(refunds).toEqual([{ payment_intent: 'pi_123', reason: 'requested_by_customer' }])
+    })
+  })
+
   describe('checkout', () => {
     it('asks Stripe for a one-off INR payment page for the booking', async () => {
       const calls: unknown[] = []

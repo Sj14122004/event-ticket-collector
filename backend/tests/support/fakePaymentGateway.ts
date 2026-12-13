@@ -7,6 +7,7 @@ import { InvalidWebhookError, type CheckoutRequest, type CheckoutStatus, type Pa
 export class FakePaymentGateway implements PaymentGateway {
   readonly checkouts: (CheckoutRequest & { sessionId: string })[] = []
   readonly expired: string[] = []
+  readonly refunded: string[] = []
   readonly statuses = new Map<string, CheckoutStatus>()
 
   async createCheckout(request: CheckoutRequest) {
@@ -21,6 +22,10 @@ export class FakePaymentGateway implements PaymentGateway {
 
   async expireCheckout(sessionId: string): Promise<void> {
     this.expired.push(sessionId)
+  }
+
+  async refund(sessionId: string): Promise<void> {
+    this.refunded.push(sessionId)
   }
 
   readWebhook(rawBody: Buffer, signature: string): WebhookOutcome | null {
