@@ -32,9 +32,9 @@ describe('settings API', () => {
     await api[method](path).expect(401)
   })
 
-  it('starts with no city, the system theme and a password', async () => {
+  it('starts with no city, the dark theme and a password', async () => {
     const res = await api.get('/api/me/settings').set('Cookie', ravi).expect(200)
-    expect(res.body.settings).toEqual({ name: 'Ravi Shah', email: 'ravi@example.com', city: null, theme: 'system', hasPassword: true })
+    expect(res.body.settings).toEqual({ name: 'Ravi Shah', email: 'ravi@example.com', city: null, theme: 'dark', hasPassword: true })
   })
 
   describe('profile', () => {
