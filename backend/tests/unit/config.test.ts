@@ -1,0 +1,62 @@
+import { loadConfig } from '../../src/config/env'
+
+const SECRET = 'a-jwt-secret-that-is-definitely-32-chars-long'
+
+describe('loadConfig', () => {
+  it('reads every setting from the environment', () => {
+    const config = loadConfig({
+      NODE_ENV: 'development',
+      PORT: '5000',
+      CORS_ORIGIN: 'http://localhost:5173, https://encore.example',
+      APP_URL: 'https://encore.example',
+      DB_HOST: 'db.internal',
+      DB_PORT: '6543',
+      DB_USER: 'encore',
+      DB_PASSWORD: 's3cret',
+      DB_NAME: 'encore_prod',
+      DB_TEST_NAME: 'encore_test',
+      DB_POOL_MAX: '40',
+      JWT_SECRET: SECRET,
+      WEB_CONCURRENCY: '4',
+      TRUST_PROXY: '1',
+      RATE_LIMIT_WINDOW_MS: '30000',
+      RATE_LIMIT_AUTH: '10',
+      RATE_LIMIT_API: '300',
+    })
+
+    expect(config).toEqual({
+      env: 'development',
+      port: 5000,
+      corsOrigins: ['http://localhost:5173', 'https://encore.example'],
+      appUrl: 'https://encore.example',
+      database: { host: 'db.internal', port: 6543, user: 'encore', password: 's3cret', name: 'encore_prod', testName: 'encore_test', poolMax: 40 },
+      jwtSecret: SECRET,
+      webConcurrency: 4,
+      trustProxy: 1,
+      rateLimits: { windowMs: 30000, authRequests: 10, apiRequests: 300 },
+      turnstileSecretKey: undefined,
+    })
+  })
+
+  it('fills in sensible defaults for optional settings', () => {
+    const config = loadConfig({ JWT_SECRET: SECRET })
+    expect(config).toMatchObject({
+      env: 'development',
+      port: 4000,
+      corsOrigins: ['http://localhost:5173'],
+      database: { host: 'localhost', port: 5432, user: 'postgres', name: 'event_booking', poolMax: 20 },
+      webConcurrency: 1,
+      trustProxy: false,
+      rateLimits: { windowMs: 60000, authRequests: 20, apiRequests: 600 },
+    })
+  })
+
+  it('lists every missing or invalid setting in one error', () => {
+    expect(() => loadConfig({ DB_PORT: 'not-a-number' })).toThrow(/JWT_SECRET[\s\S]*DB_PORT|DB_PORT[\s\S]*JWT_SECRET/)
+  })
+
+  it('refuses to run in production with the placeholder human check', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET })).toThrow(/TURNSTILE_SECRET_KEY/)
+    expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: 'key' }).env).toBe('production')
+  })
+})
