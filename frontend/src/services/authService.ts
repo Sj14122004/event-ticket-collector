@@ -111,7 +111,7 @@ async function request<T>(path: string, { method = 'POST', body }: RequestOption
 /** The logged-in user, or null when nobody is logged in (or the session has expired). */
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   try {
-    const { user } = await request<{ user: AuthUser }>('/me', { method: 'GET' })
+    const { user } = await request<{ user: AuthUser | null }>('/session', { method: 'GET' })
     return user
   } catch (error) {
     if (error instanceof AuthError && error.code === 'UNAUTHORIZED') return null

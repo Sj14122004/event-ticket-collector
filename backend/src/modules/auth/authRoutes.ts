@@ -3,7 +3,7 @@ import { parseInput } from '../../shared/http/validate'
 import type { AuthResult, AuthService } from './authService'
 import { emailOnlySchema, googleSchema, loginSchema, registerSchema, resetPasswordSchema, tokenSchema } from './authSchemas'
 import { requireAuth } from './requireAuth'
-import { clearSessionCookie, setSessionCookie, type SessionCookieSettings } from './sessionCookie'
+import { clearSessionCookie, readSessionToken, setSessionCookie, type SessionCookieSettings } from './sessionCookie'
 import type { TokenClaims, TokenService } from './tokenService'
 
 /** Same reply whether or not the email is registered, so the API never confirms an account. */
@@ -33,6 +33,13 @@ export function buildAuthRouter({ authService, tokens, credentialLimiter, sessio
   router.get('/me', requireAuth(tokens), async (_req, res) => {
     const { userId } = res.locals.auth as TokenClaims
     res.json({ user: await authService.getProfile(userId) })
+  })
+
+  /** Like /me, but a logged-out visitor gets 200 { user: null } instead of a 401 the browser logs as an error. */
+  router.get('/session', async (req, res) => {
+    const token = readSessionToken(req)
+    const claims = token ? tokens.verify(token) : null
+    res.json({ user: claims ? await authService.getProfile(claims.userId) : null })
   })
 
   router.post('/logout', (_req, res) => {
