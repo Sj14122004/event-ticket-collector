@@ -22,6 +22,8 @@ describe('loadConfig', () => {
       RATE_LIMIT_WINDOW_MS: '30000',
       RATE_LIMIT_AUTH: '10',
       RATE_LIMIT_API: '300',
+      GOOGLE_CLIENT_ID: 'client-id.apps.googleusercontent.com',
+      GOOGLE_CLIENT_SECRET: 'google-secret',
     })
 
     expect(config).toEqual({
@@ -35,6 +37,7 @@ describe('loadConfig', () => {
       trustProxy: 1,
       rateLimits: { windowMs: 30000, authRequests: 10, apiRequests: 300 },
       turnstileSecretKey: undefined,
+      google: { clientId: 'client-id.apps.googleusercontent.com', clientSecret: 'google-secret' },
     })
   })
 
@@ -53,6 +56,16 @@ describe('loadConfig', () => {
 
   it('lists every missing or invalid setting in one error', () => {
     expect(() => loadConfig({ DB_PORT: 'not-a-number' })).toThrow(/JWT_SECRET[\s\S]*DB_PORT|DB_PORT[\s\S]*JWT_SECRET/)
+  })
+
+  it('leaves Google sign-in off when its settings are missing or blank', () => {
+    expect(loadConfig({ JWT_SECRET: SECRET }).google).toBeUndefined()
+    expect(loadConfig({ JWT_SECRET: SECRET, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: ' ' }).google).toBeUndefined()
+  })
+
+  it('needs both the Google client id and secret', () => {
+    expect(() => loadConfig({ JWT_SECRET: SECRET, GOOGLE_CLIENT_ID: 'client-id' })).toThrow(/GOOGLE_CLIENT_SECRET/)
+    expect(() => loadConfig({ JWT_SECRET: SECRET, GOOGLE_CLIENT_SECRET: 'google-secret' })).toThrow(/GOOGLE_CLIENT_ID/)
   })
 
   it('refuses to run in production with the placeholder human check', () => {
