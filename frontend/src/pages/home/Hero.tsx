@@ -1,4 +1,3 @@
-import { ButtonLink } from '../../components/ButtonLink'
 import { TicketPreview } from './TicketPreview'
 
 export function Hero() {
@@ -21,10 +20,6 @@ export function Hero() {
             Search by name, venue, date or price, pick how many tickets you need, and book
             in a few taps.
           </p>
-          <div className="mt-10 flex flex-wrap gap-4">
-            <ButtonLink to="/register">Create a free account</ButtonLink>
-            <ButtonLink to="/login" variant="ghost">Sign in</ButtonLink>
-          </div>
         </div>
 
         <div className="flex justify-center lg:justify-end">

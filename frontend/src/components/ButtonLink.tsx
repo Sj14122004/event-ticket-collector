@@ -8,11 +8,11 @@ const styles: Record<Variant, string> = {
 }
 
 /** A link styled as a button, used for every call to action on the site. */
-export function ButtonLink({ to, variant = 'primary', children }: { to: string; variant?: Variant; children: ReactNode }) {
+export function ButtonLink({ href, variant = 'primary', children }: { href: string; variant?: Variant; children: ReactNode }) {
   return (
     <a
-      href={to}
-      className={`inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-bold transition-colors ${styles[variant]}`}
+      href={href}
+      className={`inline-flex items-center justify-center rounded-full px-4 py-2.5 text-sm sm:px-6 sm:py-3 font-bold transition-colors ${styles[variant]}`}
     >
       {children}
     </a>

@@ -5,6 +5,7 @@ const sectionLinks = [
   { href: '#how-it-works', label: 'How it works' },
   { href: '#categories', label: 'Events' },
   { href: '#organisers', label: 'For organisers' },
+  { href: '#faq', label: 'FAQ' },
 ]
 
 export function SiteHeader() {
@@ -19,9 +20,9 @@ export function SiteHeader() {
             </li>
           ))}
         </ul>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <a href="/login" className="text-sm font-bold text-ink hover:text-signal">Sign in</a>
-          <span className="hidden sm:inline-flex"><ButtonLink href="/register">Create account</ButtonLink></span>
+          <ButtonLink href="/signup">Create account</ButtonLink>
         </div>
       </nav>
     </header>

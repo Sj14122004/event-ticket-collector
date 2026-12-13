@@ -8,7 +8,7 @@ export function TicketPreview() {
       <div className="rounded-2xl bg-ink p-6 shadow-[0_30px_80px_-20px_rgba(239,35,60,0.55)]">
         <div className="flex items-start justify-between">
           <p className="text-xs font-bold text-signal">Booking confirmed</p>
-          <p className="text-xs text-zinc-500">Example</p>
+          <p className="text-xs text-zinc-500">Ticket</p>
         </div>
         <p className="mt-3 font-display text-4xl leading-none">MIDNIGHT ECHOES</p>
         <p className="mt-2 text-sm text-zinc-600">Riverside Arena, Hall B</p>

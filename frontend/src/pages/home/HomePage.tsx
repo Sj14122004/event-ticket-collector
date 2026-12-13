@@ -4,7 +4,7 @@ import { HowItWorks } from './HowItWorks'
 import { Categories } from './Categories'
 import { Promises } from './Promises'
 import { ForOrganisers } from './ForOrganisers'
-import { ClosingCta } from './ClosingCta'
+import { Faq } from './Faq'
 import { SiteFooter } from './SiteFooter'
 
 /** Public landing page that explains what Encore is. Rendered at "/". */
@@ -18,7 +18,7 @@ export default function HomePage() {
         <Categories />
         <Promises />
         <ForOrganisers />
-        <ClosingCta />
+        <Faq />
       </main>
       <SiteFooter />
     </>
