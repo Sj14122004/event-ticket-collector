@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Logo } from '../../components/Logo'
-import type { AuthUser } from '../../services/authService'
+import { isPasskeySupported, type AuthUser } from '../../services/authService'
 import { ModeToggle } from './components/ModeToggle'
+import { SavePasskeyDialog } from './components/SavePasskeyDialog'
 import { CreateAccountStep } from './steps/CreateAccountStep'
 import { EmailStep } from './steps/EmailStep'
 import { CheckIcon, InboxIcon, NoticeStep } from './steps/NoticeStep'
 import { PasswordStep } from './steps/PasswordStep'
-import type { AuthMode } from './types'
+import type { AuthMode, SocialProvider } from './types'
 import { ROBOT_CHECK_AFTER_FAILURES } from './validation'
 
 type Step = 'email' | 'details' | 'magic-link-sent' | 'reset-link-sent' | 'success'
@@ -50,6 +51,8 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
   const [email, setEmail] = useState('')
   const [failedAttempts, setFailedAttempts] = useState(0)
   const [successMessage, setSuccessMessage] = useState({ title: '', body: '' })
+  /** Set right after a Google sign-up, while the "Save a passkey?" dialog is open. */
+  const [passkeyOfferFor, setPasskeyOfferFor] = useState<AuthUser | null>(null)
 
   useEffect(() => {
     if (step !== 'success') return
@@ -70,6 +73,15 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
     goTo('success')
   }
 
+  function handleSocialSignIn(user: AuthUser, isNewAccount: boolean, provider: SocialProvider) {
+    // New Google accounts are offered a passkey before moving on; the redirect waits for their answer.
+    if (provider === 'google' && isNewAccount && isPasskeySupported()) {
+      setPasskeyOfferFor(user)
+      return
+    }
+    handleSignedIn(user, isNewAccount)
+  }
+
   function handleEmailChecked(checkedEmail: string, hasAccount: boolean) {
     setEmail(checkedEmail)
     setMode(hasAccount ? 'login' : 'signup')
@@ -88,7 +100,7 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
           <EmailStep
             initialEmail={email}
             onEmailChecked={handleEmailChecked}
-            onSocialSignIn={handleSignedIn}
+            onSocialSignIn={handleSocialSignIn}
           />
         )
       case 'details':
@@ -161,6 +173,15 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
       <div key={stepKey} className={`mt-4 ${direction === 'forward' ? 'step-in-forward' : 'step-in-back'}`}>
         {renderStep()}
       </div>
+
+      {passkeyOfferFor && (
+        <SavePasskeyDialog
+          onDone={() => {
+            setPasskeyOfferFor(null)
+            handleSignedIn(passkeyOfferFor, true)
+          }}
+        />
+      )}
     </div>
   )
 }

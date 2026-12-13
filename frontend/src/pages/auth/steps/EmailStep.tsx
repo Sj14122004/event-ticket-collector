@@ -4,7 +4,9 @@ import {
   checkEmailExists,
   continueWithGoogle,
   isGoogleSignInConfigured,
+  isPasskeySupported,
   preloadGoogleSignIn,
+  signInWithPasskey,
   type AuthUser,
 } from '../../../services/authService'
 import { ActionButton } from '../components/ActionButton'
@@ -18,7 +20,7 @@ const PROVIDER_NAMES: Record<SocialProvider, string> = { google: 'Google', apple
 interface EmailStepProps {
   initialEmail: string
   onEmailChecked: (email: string, hasAccount: boolean) => void
-  onSocialSignIn: (user: AuthUser, isNewAccount: boolean) => void
+  onSocialSignIn: (user: AuthUser, isNewAccount: boolean, provider: SocialProvider) => void
 }
 
 /** Step 1: one-click providers, or an email that decides whether we log in or sign up. */
@@ -52,7 +54,26 @@ export function EmailStep({ initialEmail, onEmailChecked, onSocialSignIn }: Emai
     }
   }
 
+  async function handlePasskey() {
+    if (!isPasskeySupported()) {
+      setProviderMessage({ text: 'This browser can’t use passkeys. Use your email instead.', isError: true })
+      return
+    }
+    setProviderMessage(null)
+    setProviderLoading('passkey')
+    try {
+      const user = await signInWithPasskey()
+      if (user) onSocialSignIn(user, false, 'passkey')
+    } catch (error) {
+      const text = error instanceof AuthError ? error.message : 'Passkey sign-in did not go through. Try again or use your email.'
+      setProviderMessage({ text, isError: true })
+    } finally {
+      setProviderLoading(null)
+    }
+  }
+
   async function handleProvider(provider: SocialProvider) {
+    if (provider === 'passkey') return handlePasskey()
     if (provider !== 'google' || !isGoogleSignInConfigured) {
       setProviderMessage({ text: `${PROVIDER_NAMES[provider]} sign-in is coming soon. Use your email for now.`, isError: false })
       return
@@ -61,7 +82,7 @@ export function EmailStep({ initialEmail, onEmailChecked, onSocialSignIn }: Emai
     setProviderLoading('google')
     try {
       const result = await continueWithGoogle() // opens Google's popup right away, inside this click
-      if (result) onSocialSignIn(result.user, result.isNewAccount)
+      if (result) onSocialSignIn(result.user, result.isNewAccount, 'google')
     } catch (error) {
       const text = error instanceof AuthError ? error.message : 'Google sign-in did not go through. Try again or use your email.'
       setProviderMessage({ text, isError: true })
