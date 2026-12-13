@@ -1,6 +1,6 @@
 import type { UserRole } from '../auth/tokenService'
 
-export const EVENT_CATEGORIES = ['concert', 'festival', 'conference', 'sports', 'theatre', 'comedy', 'exhibition', 'esports'] as const
+export const EVENT_CATEGORIES = ['concert', 'festival', 'conference', 'sports', 'theatre', 'comedy', 'exhibition', 'esports', 'nightlife'] as const
 export type EventCategory = (typeof EVENT_CATEGORIES)[number]
 
 /** Who is asking: needed to decide what they may change, and what is theirs or saved. */

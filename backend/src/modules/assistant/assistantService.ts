@@ -43,6 +43,7 @@ const IST_OFFSET_MS = 330 * 60 * 1000
 /** Words people use for each category, checked in this order (esports before sports). */
 const CATEGORY_WORDS: [EventCategory, RegExp][] = [
   ['esports', /\b(e-?sports?|gaming|tournaments?)\b/],
+  ['nightlife', /\b(clubs?|clubbing|night ?clubs?|nightlife|club nights?|dancing|dance)\b/],
   ['comedy', /\b(comedy|comedians?|stand[- ]?up|jokes?)\b/],
   ['concert', /\b(concerts?|gigs?|music|bands?|singers?|dj)\b/],
   ['festival', /\b(festivals?|fests?)\b/],
@@ -61,6 +62,7 @@ const CATEGORY_PLURAL: Record<EventCategory, string> = {
   comedy: 'comedy shows',
   exhibition: 'exhibitions',
   esports: 'esports events',
+  nightlife: 'club nights',
 }
 
 const CITY_ALIASES: Record<string, string> = { bangalore: 'bengaluru', bombay: 'mumbai', 'new delhi': 'delhi', poona: 'pune' }

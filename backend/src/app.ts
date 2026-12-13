@@ -1,3 +1,5 @@
+import { buildClubRouter } from './modules/clubs/clubRoutes'
+import type { ClubService } from './modules/clubs/clubService'
 import compression from 'compression'
 import cookieParser from 'cookie-parser'
 import cors from 'cors'
@@ -49,6 +51,7 @@ export interface AppDependencies {
   notifications?: PgNotificationRepository
   insightsService?: InsightsService
   assistantService?: AssistantService
+  clubService?: ClubService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -121,6 +124,7 @@ export function createApp(deps: AppDependencies) {
     app.use('/api/assistant', buildAssistantRouter({ assistantService: deps.assistantService, tokens: deps.tokens, writeLimiter }))
   }
   if (deps.eventService) app.use('/api', buildEventRouter({ eventService: deps.eventService, tokens: deps.tokens, writeLimiter }))
+  if (deps.clubService) app.use('/api', buildClubRouter({ clubService: deps.clubService, tokens: deps.tokens }))
   if (deps.notifications) {
     app.use('/api/notifications', buildNotificationRouter({ notifications: deps.notifications, tokens: deps.tokens, writeLimiter }))
   }

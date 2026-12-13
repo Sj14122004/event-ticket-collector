@@ -1,3 +1,5 @@
+import { ClubService } from './modules/clubs/clubService'
+import { PgClubRepository } from './modules/clubs/pgClubRepository'
 import { OAuth2Client } from 'google-auth-library'
 import type { Pool } from 'pg'
 import { createApp } from './app'
@@ -110,6 +112,7 @@ export function buildApplication({ config, pool, emails, payments }: Application
     notifications,
     insightsService,
     assistantService,
+    clubService: new ClubService({ clubs: new PgClubRepository(pool), events: eventService }),
     splitService: new SplitService({ splits: new PgSplitRepository(pool), notifier: notifications }),
     bookingService,
     tokens,

@@ -23,6 +23,7 @@ const CATEGORY_IMAGES: Record<EventCategory, string> = {
   comedy: 'standup',
   exhibition: 'art-exhibitions-and-museums',
   esports: 'esports',
+  nightlife: 'nightlife',
 }
 
 /** An event's own picture, or its category's. */

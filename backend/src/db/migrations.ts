@@ -307,4 +307,73 @@ export const migrations: Migration[] = [
       ON CONFLICT DO NOTHING;
     `,
   },
+  {
+    name: '016_clubs',
+    sql: `
+      -- Club nights are events in their own category.
+      ALTER TABLE events DROP CONSTRAINT events_category_check;
+      ALTER TABLE events ADD CONSTRAINT events_category_check
+        CHECK (category IN ('concert', 'festival', 'conference', 'sports', 'theatre', 'comedy', 'exhibition', 'esports', 'nightlife'));
+
+      -- A dance club is a venue with a music style, opening hours and a picture.
+      CREATE TABLE clubs (
+        venue_id  uuid PRIMARY KEY REFERENCES venues (id) ON DELETE CASCADE,
+        music     text NOT NULL,
+        hours     text NOT NULL,
+        image_url text NOT NULL
+      );
+
+      INSERT INTO venues (name, area, city, latitude, longitude) VALUES
+        ('Pulse Nightclub', 'Lower Parel', 'Mumbai', 18.9986, 72.8302),
+        ('Neon Jungle', 'Bandra West', 'Mumbai', 19.0640, 72.8340),
+        ('Bassline Club', 'Hauz Khas Village', 'Delhi', 28.5535, 77.1940),
+        ('Afterglow', 'Connaught Place', 'Delhi', 28.6315, 77.2167),
+        ('Echo Chamber', 'Indiranagar', 'Bengaluru', 12.9710, 77.6410),
+        ('Midnight Mill', 'MG Road', 'Bengaluru', 12.9756, 77.6067),
+        ('Strobe House', 'Koregaon Park', 'Pune', 18.5380, 73.8930),
+        ('Groove Garage', 'Baner', 'Pune', 18.5590, 73.7860)
+      ON CONFLICT DO NOTHING;
+
+      INSERT INTO clubs (venue_id, music, hours, image_url)
+      SELECT v.id, s.music, s.hours, '/images/clubs/' || s.image || '.webp'
+      FROM (VALUES
+        ('Pulse Nightclub', 'Techno and house', 'Thu to Sun, 10 pm to 3 am', 'pulse'),
+        ('Neon Jungle', 'Bollywood and hip-hop', 'Wed to Sun, 9 pm to 2 am', 'neon-jungle'),
+        ('Bassline Club', 'Drum and bass, dubstep', 'Fri and Sat, 10 pm to 4 am', 'bassline'),
+        ('Afterglow', 'Commercial and retro', 'Thu to Sun, 9 pm to 1 am', 'afterglow'),
+        ('Echo Chamber', 'Deep house and disco', 'Wed to Sat, 9 pm to 1 am', 'echo-chamber'),
+        ('Midnight Mill', 'EDM and trance', 'Fri to Sun, 10 pm to 2 am', 'midnight-mill'),
+        ('Strobe House', 'Techno and progressive', 'Thu to Sat, 10 pm to 3 am', 'strobe-house'),
+        ('Groove Garage', 'Punjabi, Bollywood and hip-hop', 'Fri to Sun, 9 pm to 1 am', 'groove-garage')
+      ) AS s(venue, music, hours, image)
+      JOIN venues v ON v.name = s.venue
+      ON CONFLICT DO NOTHING;
+
+      INSERT INTO events (code, name, description, category, venue_id, starts_at, price, seats_total, seats_available, image_url)
+      SELECT s.code, s.name, s.description, 'nightlife', v.id,
+             (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') + make_interval(days => s.days) + interval '22 hours') AT TIME ZONE 'Asia/Kolkata',
+             s.price, s.seats, s.seats, c.image_url
+      FROM (VALUES
+        ('PULSE-TECHNO', 'Pulse Techno Friday', 'Four hours of warehouse techno on the big rig.', 'Pulse Nightclub', 3, 1200, 400),
+        ('PULSE-HOUSE', 'Saturday House Party', 'Soulful and tech house until close.', 'Pulse Nightclub', 11, 1500, 400),
+        ('JUNGLE-BOLLY', 'Bollywood Bounce', 'Old and new Bollywood hits, all night long.', 'Neon Jungle', 5, 999, 350),
+        ('JUNGLE-HIPHOP', 'Hip-hop Hustle', 'Hip-hop and R&B with a live MC.', 'Neon Jungle', 17, 899, 350),
+        ('BASSLINE-DNB', 'Bassline DnB Night', 'Drum and bass from three resident DJs.', 'Bassline Club', 4, 1100, 300),
+        ('BASSLINE-DUB', 'Dubstep Basement', 'Heavy bass in the basement room.', 'Bassline Club', 18, 999, 300),
+        ('AFTERGLOW-RETRO', 'Retro Disco Night', 'Seventies, eighties and nineties floor-fillers.', 'Afterglow', 6, 799, 250),
+        ('AFTERGLOW-LADIES', 'Afterglow Ladies Night', 'Chart hits and free entry before 10 pm for ladies.', 'Afterglow', 13, 599, 250),
+        ('ECHO-DEEP', 'Deep House Sundowner', 'Deep house from sunset into the night.', 'Echo Chamber', 2, 899, 200),
+        ('ECHO-DISCO', 'Disco Fever', 'Nu-disco and funk under the mirror ball.', 'Echo Chamber', 15, 999, 200),
+        ('MILL-EDM', 'Midnight Mill EDM Blast', 'Big-room EDM with lasers and CO2 jets.', 'Midnight Mill', 7, 1299, 500),
+        ('MILL-TRANCE', 'Trance State', 'Uplifting and psy trance till 2 am.', 'Midnight Mill', 20, 1199, 500),
+        ('STROBE-TECHNO', 'Strobe Techno Session', 'Dark, driving techno in a pitch-black room.', 'Strobe House', 4, 1000, 300),
+        ('STROBE-PROG', 'Progressive Saturdays', 'Melodic and progressive house all night.', 'Strobe House', 12, 1100, 300),
+        ('GARAGE-BHANGRA', 'Bhangra Night', 'Punjabi beats and dhol live on the floor.', 'Groove Garage', 3, 699, 400),
+        ('GARAGE-RNB', 'R&B Sundays', 'Slow jams and hip-hop classics.', 'Groove Garage', 9, 599, 400)
+      ) AS s(code, name, description, venue, days, price, seats)
+      JOIN venues v ON v.name = s.venue
+      JOIN clubs c ON c.venue_id = v.id
+      ON CONFLICT DO NOTHING;
+    `,
+  },
 ]
