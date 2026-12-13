@@ -4,6 +4,7 @@ import { useCurrentUser } from '../../components/currentUser'
 import { getRewards, getSettings, listMyBookings, type Theme } from '../../services/api'
 import { EmptyHero, Hero } from './components/Hero'
 import { PassDialog } from './components/PassDialog'
+import { ChatAssistant } from './components/ChatAssistant'
 import { PerksRow } from './components/PerksRow'
 import { RewardsPanel, RightRail } from './components/RightRail'
 import { Sidebar } from './components/Sidebar'
@@ -168,6 +169,7 @@ export default function DashboardPage() {
         </div>
 
         {openPass && <PassDialog pass={openPass} onClose={() => setOpenPass(null)} />}
+        <ChatAssistant />
 
         <p
           role="status"

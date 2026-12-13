@@ -345,3 +345,28 @@ export async function getAnalytics(): Promise<Analytics> {
 /** "₹1,499" (no paise when whole). */
 export const rupees = (amount: number) =>
   `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`
+
+export interface AssistantEvent {
+  id: string
+  name: string
+  category: string
+  startsAt: string
+  price: number
+  venue: string
+  city: string
+  imageUrl: string
+  soldOut: boolean
+}
+
+export interface AssistantReply {
+  text: string
+  events: AssistantEvent[]
+  links: { label: string; to: string }[]
+  suggestions: string[]
+}
+
+/** Asks the in-app assistant. It answers from Encore's own data: no outside AI service. */
+export async function askAssistant(message: string): Promise<AssistantReply> {
+  const { reply } = await call<{ reply: AssistantReply }>('/assistant', 'POST', { message })
+  return reply
+}
