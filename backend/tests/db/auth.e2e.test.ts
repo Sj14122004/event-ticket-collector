@@ -24,6 +24,14 @@ describe('auth API end to end on PostgreSQL', () => {
 
   const asha = { name: 'Asha Rao', email: 'Asha@Example.com', password: 'Encore@123' }
 
+  it('answers 503 for Google sign-in until a Google client is configured', async () => {
+    const config = loadConfig({ ...process.env, NODE_ENV: 'test', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' })
+    const unconfigured = request(buildApplication({ config, pool: db.pool, emails }))
+
+    const res = await unconfigured.post('/api/auth/google').send({ code: 'popup-code' }).expect(503)
+    expect(res.body.error.code).toBe('GOOGLE_SIGN_IN_UNAVAILABLE')
+  })
+
   it('signs up, logs in and reads the profile', async () => {
     const signUp = await api.post('/api/auth/register').send(asha).expect(201)
     await api.post('/api/auth/check-email').send({ email: 'asha@example.com' }).expect(200, { exists: true })

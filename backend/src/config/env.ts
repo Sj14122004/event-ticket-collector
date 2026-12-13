@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
 const number = (fallback: number) => z.coerce.number({ error: 'must be a number' }).int().positive().default(fallback)
+/** An optional text setting; left blank (e.g. "GOOGLE_CLIENT_ID=" in .env) it counts as not set. */
+const optionalText = z
+  .string()
+  .optional()
+  .transform((value) => value?.trim() || undefined)
 
 const schema = z
   .object({
@@ -25,10 +30,20 @@ const schema = z
     RATE_LIMIT_AUTH: number(20),
     RATE_LIMIT_API: number(600),
     TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+    GOOGLE_CLIENT_ID: optionalText,
+    GOOGLE_CLIENT_SECRET: optionalText,
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.TURNSTILE_SECRET_KEY, {
     path: ['TURNSTILE_SECRET_KEY'],
     message: 'is required in production (the placeholder human check accepts anyone)',
+  })
+  .refine((env) => !env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET, {
+    path: ['GOOGLE_CLIENT_SECRET'],
+    message: 'is required when GOOGLE_CLIENT_ID is set',
+  })
+  .refine((env) => !env.GOOGLE_CLIENT_SECRET || env.GOOGLE_CLIENT_ID, {
+    path: ['GOOGLE_CLIENT_ID'],
+    message: 'is required when GOOGLE_CLIENT_SECRET is set',
   })
 
 function parseTrustProxy(value: string): boolean | number {
@@ -67,5 +82,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     trustProxy: parseTrustProxy(e.TRUST_PROXY),
     rateLimits: { windowMs: e.RATE_LIMIT_WINDOW_MS, authRequests: e.RATE_LIMIT_AUTH, apiRequests: e.RATE_LIMIT_API },
     turnstileSecretKey: e.TURNSTILE_SECRET_KEY,
+    /** Google sign-in, when both settings are present. */
+    google:
+      e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : undefined,
   }
 }

@@ -1,3 +1,4 @@
+import { OAuth2Client } from 'google-auth-library'
 import type { Pool } from 'pg'
 import { createApp } from './app'
 import type { Config } from './config/env'
@@ -5,7 +6,7 @@ import { checkDatabase } from './db/pool'
 import { AuthService } from './modules/auth/authService'
 import { PlaceholderCaptchaVerifier, TurnstileCaptchaVerifier, type CaptchaVerifier } from './modules/auth/captchaVerifier'
 import { ConsoleEmailSender, type EmailSender } from './modules/auth/emailSender'
-import { UnconfiguredGoogleSignIn } from './modules/auth/googleSignIn'
+import { GoogleOAuthSignIn, UnconfiguredGoogleSignIn, type GoogleSignIn } from './modules/auth/googleSignIn'
 import { ScryptPasswordHasher } from './modules/auth/passwordHasher'
 import { PgLoginFailureRepository } from './modules/auth/postgres/pgLoginFailureRepository'
 import { PgOneTimeTokenRepository } from './modules/auth/postgres/pgOneTimeTokenRepository'
@@ -26,6 +27,14 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     ? new TurnstileCaptchaVerifier(config.turnstileSecretKey)
     : new PlaceholderCaptchaVerifier()
 
+  const google: GoogleSignIn = config.google
+    ? new GoogleOAuthSignIn(
+        config.google.clientId,
+        // "postmessage" is the redirect URI Google expects for codes from its popup.
+        new OAuth2Client({ ...config.google, redirectUri: 'postmessage', transporterOptions: { timeout: 10_000 } }),
+      )
+    : new UnconfiguredGoogleSignIn()
+
   const authService = new AuthService({
     users: new PgUserRepository(pool),
     loginFailures: new PgLoginFailureRepository(pool),
@@ -34,7 +43,7 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     tokens,
     captcha,
     emails: emails ?? new ConsoleEmailSender(),
-    google: new UnconfiguredGoogleSignIn(),
+    google,
     appUrl: config.appUrl,
   })
 
