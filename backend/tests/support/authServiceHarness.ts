@@ -3,6 +3,7 @@ import { ScryptPasswordHasher } from '../../src/modules/auth/passwordHasher'
 import { JwtTokenService } from '../../src/modules/auth/tokenService'
 import {
   FakeCaptchaVerifier,
+  FakeGoogleSignIn,
   InMemoryLoginFailureRepository,
   InMemoryOneTimeTokenRepository,
   InMemoryUserRepository,
@@ -21,6 +22,7 @@ export function createAuthHarness() {
   const oneTimeTokens = new InMemoryOneTimeTokenRepository(now)
   const emails = new RecordingEmailSender()
   const tokens = new JwtTokenService(TEST_JWT_SECRET)
+  const google = new FakeGoogleSignIn()
 
   const service = new AuthService({
     users,
@@ -30,6 +32,7 @@ export function createAuthHarness() {
     tokens,
     captcha: new FakeCaptchaVerifier(),
     emails,
+    google,
     appUrl: TEST_APP_URL,
     now,
   })
@@ -40,6 +43,7 @@ export function createAuthHarness() {
     oneTimeTokens,
     emails,
     tokens,
+    google,
     advanceTime: (ms: number) => {
       currentTime = new Date(currentTime.getTime() + ms)
     },

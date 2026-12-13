@@ -14,7 +14,8 @@ import type {
 } from '../../src/modules/auth/repositories'
 import type { CaptchaVerifier } from '../../src/modules/auth/captchaVerifier'
 import type { EmailMessage, EmailSender } from '../../src/modules/auth/emailSender'
-import { EmailTakenError } from '../../src/shared/errors'
+import type { GoogleProfile, GoogleSignIn } from '../../src/modules/auth/googleSignIn'
+import { EmailTakenError, GoogleSignInError } from '../../src/shared/errors'
 
 export class InMemoryUserRepository implements UserRepository {
   private readonly users = new Map<string, User>()
@@ -100,6 +101,21 @@ export class FakeCaptchaVerifier implements CaptchaVerifier {
 
   async verify(token: string) {
     return token === FakeCaptchaVerifier.VALID_TOKEN
+  }
+}
+
+/** Stands in for Google: codes registered with willAccept swap for their profile; any other code fails. */
+export class FakeGoogleSignIn implements GoogleSignIn {
+  private readonly profiles = new Map<string, GoogleProfile>()
+
+  willAccept(code: string, profile: GoogleProfile) {
+    this.profiles.set(code, profile)
+  }
+
+  async exchangeCode(code: string) {
+    const profile = this.profiles.get(code)
+    if (!profile) throw new GoogleSignInError()
+    return profile
   }
 }
 
