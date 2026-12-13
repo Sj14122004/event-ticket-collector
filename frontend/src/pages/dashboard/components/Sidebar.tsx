@@ -1,23 +1,8 @@
-import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { NavLink } from 'react-router'
 import type { Pass } from '../../../data/dashboardData'
+import { navItems } from '../sections'
 import { formatTimeLeft, useCountdown } from '../useCountdown'
-import { BookmarkIcon, ChartIcon, CompassIcon, GearIcon, GiftIcon, HomeIcon, StarIcon, TicketIcon, UsersIcon } from './Icons'
 import { PassQrCode } from './TicketCodes'
-
-type Item = { label: string; icon: ReactNode; to?: string; href?: string }
-
-const items: Item[] = [
-  { label: 'Home', icon: <HomeIcon />, to: '/dashboard' },
-  { label: 'Discover', icon: <CompassIcon />, href: '#recommended' },
-  { label: 'Tickets', icon: <TicketIcon />, href: '#passes' },
-  { label: 'Saved', icon: <BookmarkIcon /> },
-  { label: 'Win & perks', icon: <GiftIcon />, href: '#perks' },
-  { label: 'Rewards', icon: <StarIcon />, href: '#rewards' },
-  { label: 'Squad booking', icon: <UsersIcon />, href: '#squad' },
-  { label: 'Analytics', icon: <ChartIcon /> },
-  { label: 'Settings', icon: <GearIcon />, to: '/account' },
-]
 
 const itemClass = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors'
 
@@ -28,23 +13,19 @@ export function Sidebar({ nextPass, onOpenPass }: { nextPass: Pass; onOpenPass: 
     <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-line px-3 py-5 lg:flex">
       <nav aria-label="Main">
         <ul className="space-y-1">
-          {items.map((item) => (
+          {navItems.map((item) => (
             <li key={item.label}>
-              {item.to === '/dashboard' ? (
-                <Link to={item.to} aria-current="page" className={`${itemClass} bg-line/60 text-white shadow-[inset_3px_0_0_var(--color-signal)]`}>
+              {item.to ? (
+                <NavLink
+                  to={item.to}
+                  end
+                  className={({ isActive }) =>
+                    `${itemClass} ${isActive ? 'bg-line/60 text-white shadow-[inset_3px_0_0_var(--color-signal)]' : 'text-mute hover:bg-surface hover:text-ink'}`
+                  }
+                >
                   {item.icon}
                   {item.label}
-                </Link>
-              ) : item.to ? (
-                <Link to={item.to} className={`${itemClass} text-mute hover:bg-surface hover:text-ink`}>
-                  {item.icon}
-                  {item.label}
-                </Link>
-              ) : item.href ? (
-                <a href={item.href} className={`${itemClass} text-mute hover:bg-surface hover:text-ink`}>
-                  {item.icon}
-                  {item.label}
-                </a>
+                </NavLink>
               ) : (
                 <span aria-disabled="true" className={`${itemClass} cursor-default text-zinc-600`}>
                   {item.icon}
