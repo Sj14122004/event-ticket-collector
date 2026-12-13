@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PASSKEY_NAME_MAX_LENGTH } from './passkeyService'
 
 const email = z
   .string({ error: 'Enter your email address.' })
@@ -38,3 +39,53 @@ export const googleSchema = z.object({
 })
 
 export const resetPasswordSchema = z.object({ token, password: newPassword })
+
+/** base64url text, as @simplewebauthn/browser encodes every binary WebAuthn field. */
+const base64url = z
+  .string()
+  .min(1)
+  .max(8192)
+  .regex(/^[A-Za-z0-9_-]+={0,2}$/, 'Expected base64url text.')
+
+const passkeyCredential = {
+  id: base64url,
+  rawId: base64url,
+  type: z.literal('public-key'),
+  clientExtensionResults: z.record(z.string(), z.unknown()).optional().default({}),
+  authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
+}
+
+/**
+ * What the browser returns from navigator.credentials.create(). Only the shape is checked here;
+ * SimpleWebAuthn verifies the contents (challenge, origin, RP ID, attestation).
+ */
+export const passkeyRegistrationSchema = z.object({
+  response: z.object(
+    {
+      ...passkeyCredential,
+      response: z.object({
+        clientDataJSON: base64url,
+        attestationObject: base64url,
+        transports: z.array(z.string().max(32)).max(10).optional(),
+      }),
+    },
+    { error: 'The passkey response is missing.' },
+  ),
+  name: z.string().trim().max(PASSKEY_NAME_MAX_LENGTH, `Use ${PASSKEY_NAME_MAX_LENGTH} characters or fewer.`).optional(),
+})
+
+/** What the browser returns from navigator.credentials.get(). */
+export const passkeyLoginSchema = z.object({
+  response: z.object(
+    {
+      ...passkeyCredential,
+      response: z.object({
+        clientDataJSON: base64url,
+        authenticatorData: base64url,
+        signature: base64url,
+        userHandle: base64url.optional(),
+      }),
+    },
+    { error: 'The passkey response is missing.' },
+  ),
+})

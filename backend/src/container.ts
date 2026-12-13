@@ -7,10 +7,13 @@ import { AuthService } from './modules/auth/authService'
 import { PlaceholderCaptchaVerifier, TurnstileCaptchaVerifier, type CaptchaVerifier } from './modules/auth/captchaVerifier'
 import { ConsoleEmailSender, type EmailSender } from './modules/auth/emailSender'
 import { GoogleOAuthSignIn, UnconfiguredGoogleSignIn, type GoogleSignIn } from './modules/auth/googleSignIn'
+import { PasskeyService } from './modules/auth/passkeyService'
 import { ScryptPasswordHasher } from './modules/auth/passwordHasher'
 import { PgLoginFailureRepository } from './modules/auth/postgres/pgLoginFailureRepository'
 import { PgOneTimeTokenRepository } from './modules/auth/postgres/pgOneTimeTokenRepository'
+import { PgPasskeyRepository } from './modules/auth/postgres/pgPasskeyRepository'
 import { PgUserRepository } from './modules/auth/postgres/pgUserRepository'
+import { PgWebAuthnChallengeRepository } from './modules/auth/postgres/pgWebAuthnChallengeRepository'
 import { JwtTokenService } from './modules/auth/tokenService'
 
 export interface ApplicationDependencies {
@@ -35,8 +38,9 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
       )
     : new UnconfiguredGoogleSignIn()
 
+  const users = new PgUserRepository(pool)
   const authService = new AuthService({
-    users: new PgUserRepository(pool),
+    users,
     loginFailures: new PgLoginFailureRepository(pool),
     oneTimeTokens: new PgOneTimeTokenRepository(pool),
     hasher: new ScryptPasswordHasher(),
@@ -47,8 +51,17 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     appUrl: config.appUrl,
   })
 
+  const passkeyService = new PasskeyService({
+    users,
+    passkeys: new PgPasskeyRepository(pool),
+    challenges: new PgWebAuthnChallengeRepository(pool),
+    tokens,
+    relyingParty: config.relyingParty,
+  })
+
   return createApp({
     authService,
+    passkeyService,
     tokens,
     corsOrigin: config.corsOrigins,
     rateLimits: config.rateLimits,

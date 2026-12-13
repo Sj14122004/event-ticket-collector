@@ -6,6 +6,8 @@ import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import type { AuthService } from './modules/auth/authService'
 import { buildAuthRouter } from './modules/auth/authRoutes'
+import { buildPasskeyRouter } from './modules/auth/passkeyRoutes'
+import type { PasskeyService } from './modules/auth/passkeyService'
 import type { SessionCookieSettings } from './modules/auth/sessionCookie'
 import type { TokenService } from './modules/auth/tokenService'
 import { TooManyRequestsError } from './shared/errors'
@@ -22,6 +24,7 @@ export interface RateLimitSettings {
 
 export interface AppDependencies {
   authService: AuthService
+  passkeyService: PasskeyService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -64,14 +67,15 @@ export function createApp(deps: AppDependencies) {
 
   const { windowMs, authRequests, apiRequests } = deps.rateLimits
   app.use('/api', limiter(windowMs, apiRequests))
+  // One budget for every route that takes credentials, password or passkey.
+  const credentialLimiter = limiter(windowMs, authRequests)
+  app.use(
+    '/api/auth/passkeys',
+    buildPasskeyRouter({ passkeyService: deps.passkeyService, tokens: deps.tokens, credentialLimiter, sessionCookie: deps.sessionCookie }),
+  )
   app.use(
     '/api/auth',
-    buildAuthRouter({
-      authService: deps.authService,
-      tokens: deps.tokens,
-      credentialLimiter: limiter(windowMs, authRequests),
-      sessionCookie: deps.sessionCookie,
-    }),
+    buildAuthRouter({ authService: deps.authService, tokens: deps.tokens, credentialLimiter, sessionCookie: deps.sessionCookie }),
   )
 
   app.use(notFoundHandler)

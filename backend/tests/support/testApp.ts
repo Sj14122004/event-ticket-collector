@@ -30,6 +30,7 @@ export function createTestApp(options: TestAppOptions = {}) {
   const harness = createAuthHarness()
   const app = createApp({
     authService: harness.service,
+    passkeyService: harness.passkeyService,
     tokens: harness.tokens,
     corsOrigin: 'http://localhost:5173',
     rateLimits: options.rateLimits ?? { windowMs: 60_000, authRequests: 1000, apiRequests: 1000 },

@@ -64,7 +64,7 @@ export class SoftwareAuthenticator {
   createCredential(options: PublicKeyCredentialCreationOptionsJSON, overrides: CeremonyOverrides = {}): RegistrationResponseJSON {
     const rpId = overrides.rpId ?? options.rp.id ?? ''
     const credentialId = randomBytes(16)
-    const { privateKey, publicKey } = this.addKey(base64url(credentialId), options.user.id)
+    const { publicKey } = this.addKey(base64url(credentialId), options.user.id)
     const jwk = publicKey.export({ format: 'jwk' })
     const cosePublicKey = isoCBOR.encode(
       new Map<number, number | Uint8Array>([
@@ -85,9 +85,9 @@ export class SoftwareAuthenticator {
       cosePublicKey,
     ])
     const attestationObject = isoCBOR.encode(
-      new Map<string, string | Uint8Array | Map<string, never>>([
+      new Map<string, string | Uint8Array | Map<string, string>>([
         ['fmt', 'none'],
-        ['attStmt', new Map()],
+        ['attStmt', new Map<string, string>()], // "none" attestation: an empty statement
         ['authData', new Uint8Array(authData)],
       ]),
     )
