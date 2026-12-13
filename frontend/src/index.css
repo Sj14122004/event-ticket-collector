@@ -78,6 +78,16 @@
   font-family: var(--font-sans);
 }
 
+/* The public home page is always light: white stage, pale grey bands, dark ink, same red. */
+.home-light {
+  --color-stage: #ffffff;
+  --color-surface: #f4f4f5;
+  --color-line: #e4e4e7;
+  --color-ink: #18181b;
+  --color-mute: #52525b;
+  color-scheme: light;
+}
+
 /* Light theme for the dashboard (Settings > Appearance). Same red; paper surfaces and dark ink. */
 .dashboard[data-theme='light'] {
   --color-stage: #f4f4f5;
