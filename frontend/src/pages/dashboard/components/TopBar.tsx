@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { loyalty, userCity } from '../../../data/dashboardData'
 import type { AuthUser } from '../../../services/authService'
-import { BellIcon, FlameIcon, PinIcon, SearchIcon } from './Icons'
+import { BellIcon, PinIcon, SearchIcon } from './Icons'
 
 const initials = (name: string) =>
   name
@@ -18,7 +18,7 @@ interface TopBarProps {
   onNotify: (message: string) => void
 }
 
-/** Logo, search (filters "Recommended for you"), location, streak and the account. */
+/** Logo, search (filters "Recommended for you"), location, notifications and the account. */
 export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-stage/90 backdrop-blur">
@@ -47,10 +47,6 @@ export function TopBar({ user, search, onSearch, onNotify }: TopBarProps) {
           <span className="hidden items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink lg:flex">
             <PinIcon className="h-4 w-4 text-mute" />
             {userCity}
-          </span>
-          <span className="hidden items-center gap-1.5 rounded-lg border border-signal/30 bg-signal/10 px-3 py-2 text-sm font-semibold text-signal sm:flex">
-            <FlameIcon className="h-4 w-4" />
-            {loyalty.streakDays}-day streak
           </span>
           <button
             type="button"
