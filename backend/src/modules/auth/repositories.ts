@@ -7,23 +7,32 @@ export interface User {
   email: string
   role: UserRole
   passwordHash: string | null
+  /** Google's id for the account ("sub"), once the user has signed in with Google. */
+  googleId: string | null
 }
 
 /** What the API is allowed to show about a user. */
-export type PublicUser = Omit<User, 'passwordHash'>
+export type PublicUser = Omit<User, 'passwordHash' | 'googleId'>
 
 export interface NewUser {
   name: string
   email: string
-  passwordHash: string
+  passwordHash: string | null
+  googleId?: string
 }
 
 export interface UserRepository {
   findByEmail(email: string): Promise<User | null>
   findById(id: string): Promise<User | null>
-  /** Throws EmailTakenError if the email is already registered. */
+  findByGoogleId(googleId: string): Promise<User | null>
+  /** Throws EmailTakenError if the email (or Google id) is already registered. */
   create(user: NewUser): Promise<User>
   updatePassword(userId: string, passwordHash: string): Promise<void>
+  /**
+   * Ties an account to a Google login and removes its password: Google has just proved who owns
+   * the email, and the password was set without any such proof (see AuthService.continueWithGoogle).
+   */
+  linkGoogleAccount(userId: string, googleId: string): Promise<User>
 }
 
 /** Tracks recent failed logins per email, to decide when to ask for a human check. */

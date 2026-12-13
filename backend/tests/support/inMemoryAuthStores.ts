@@ -27,9 +27,13 @@ export class InMemoryUserRepository implements UserRepository {
     return this.users.get(id) ?? null
   }
 
-  async create({ name, email, passwordHash }: NewUser) {
-    if (await this.findByEmail(email)) throw new EmailTakenError()
-    const user: User = { id: randomUUID(), name, email, passwordHash, role: 'user' }
+  async findByGoogleId(googleId: string) {
+    return [...this.users.values()].find((user) => user.googleId === googleId) ?? null
+  }
+
+  async create({ name, email, passwordHash, googleId }: NewUser) {
+    if ((await this.findByEmail(email)) || (googleId && (await this.findByGoogleId(googleId)))) throw new EmailTakenError()
+    const user: User = { id: randomUUID(), name, email, passwordHash, role: 'user', googleId: googleId ?? null }
     this.users.set(user.id, user)
     return user
   }
@@ -37,6 +41,14 @@ export class InMemoryUserRepository implements UserRepository {
   async updatePassword(userId: string, passwordHash: string) {
     const user = this.users.get(userId)
     if (user) user.passwordHash = passwordHash
+  }
+
+  async linkGoogleAccount(userId: string, googleId: string) {
+    const user = this.users.get(userId)
+    if (!user) throw new Error(`No user ${userId}`)
+    user.googleId = googleId
+    user.passwordHash = null
+    return user
   }
 }
 

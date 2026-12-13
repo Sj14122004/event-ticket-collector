@@ -49,4 +49,12 @@ export const migrations: Migration[] = [
       CREATE INDEX one_time_tokens_expires_at_idx ON one_time_tokens (expires_at);
     `,
   },
+  {
+    name: '004_add_users_google_id',
+    sql: `
+      -- Google's stable account id ("sub"), set once someone signs in with Google.
+      ALTER TABLE users ADD COLUMN google_id text;
+      CREATE UNIQUE INDEX users_google_id_key ON users (google_id);
+    `,
+  },
 ]

@@ -9,13 +9,21 @@ interface UserRow {
   email: string
   password_hash: string | null
   role: UserRole
+  google_id: string | null
 }
 
-const COLUMNS = 'id, name, email, password_hash, role'
+const COLUMNS = 'id, name, email, password_hash, role, google_id'
 const UNIQUE_VIOLATION = '23505'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-const toUser = (row: UserRow): User => ({ id: row.id, name: row.name, email: row.email, role: row.role, passwordHash: row.password_hash })
+const toUser = (row: UserRow): User => ({
+  id: row.id,
+  name: row.name,
+  email: row.email,
+  role: row.role,
+  passwordHash: row.password_hash,
+  googleId: row.google_id,
+})
 
 export class PgUserRepository implements UserRepository {
   private readonly pool: Pool
@@ -35,15 +43,20 @@ export class PgUserRepository implements UserRepository {
     return rows[0] ? toUser(rows[0]) : null
   }
 
-  async create({ name, email, passwordHash }: NewUser): Promise<User> {
+  async findByGoogleId(googleId: string): Promise<User | null> {
+    const { rows } = await this.pool.query<UserRow>(`SELECT ${COLUMNS} FROM users WHERE google_id = $1`, [googleId])
+    return rows[0] ? toUser(rows[0]) : null
+  }
+
+  async create({ name, email, passwordHash, googleId }: NewUser): Promise<User> {
     try {
       const { rows } = await this.pool.query<UserRow>(
-        `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING ${COLUMNS}`,
-        [name, email, passwordHash],
+        `INSERT INTO users (name, email, password_hash, google_id) VALUES ($1, $2, $3, $4) RETURNING ${COLUMNS}`,
+        [name, email, passwordHash, googleId ?? null],
       )
       return toUser(rows[0])
     } catch (error) {
-      // The unique index decides races between simultaneous sign-ups.
+      // The unique indexes decide races between simultaneous sign-ups.
       if ((error as { code?: string }).code === UNIQUE_VIOLATION) throw new EmailTakenError()
       throw error
     }
@@ -51,5 +64,13 @@ export class PgUserRepository implements UserRepository {
 
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
     await this.pool.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [userId, passwordHash])
+  }
+
+  async linkGoogleAccount(userId: string, googleId: string): Promise<User> {
+    const { rows } = await this.pool.query<UserRow>(
+      `UPDATE users SET google_id = $2, password_hash = NULL, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
+      [userId, googleId],
+    )
+    return toUser(rows[0])
   }
 }
