@@ -1,9 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { CloseIcon } from './Icons'
 
-/** A modal dialog on the dashboard's surface colours. Escape and the close button both call onClose. */
-export function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' }
+
+/** A modal dialog on the dashboard's surface colours. Escape and the close button both call onClose. Long content scrolls. */
+export function Dialog({ title, onClose, children, wide = false, size = wide ? 'md' : 'sm' }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; size?: keyof typeof widths }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   useEffect(() => {
     ref.current?.showModal()
   }, [])
@@ -11,12 +14,12 @@ export function Dialog({ title, onClose, children, wide = false }: { title: stri
   return (
     <dialog
       ref={ref}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       onClose={onClose}
-      className={`dashboard m-auto w-[calc(100%-2.5rem)] ${wide ? 'max-w-lg' : 'max-w-sm'} rounded-2xl border border-line bg-surface p-6 text-ink backdrop:bg-black/70`}
+      className={`dashboard m-auto w-[calc(100%-2.5rem)] ${widths[size]} max-h-[calc(100dvh-2.5rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-6 text-ink backdrop:bg-black/70`}
     >
       <div className="flex items-start justify-between gap-4">
-        <h2 id="dialog-title" className="text-lg font-bold text-white">{title}</h2>
+        <h2 id={titleId} className="text-lg font-bold text-white">{title}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="-m-1 rounded-md p-1 text-mute hover:text-white">
           <CloseIcon className="h-5 w-5" />
         </button>

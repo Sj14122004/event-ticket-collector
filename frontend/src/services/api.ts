@@ -166,6 +166,40 @@ export async function listClubs(city?: string): Promise<Club[]> {
   return clubs.map((club) => ({ ...club, nights: club.nights.map(toEvent) }))
 }
 
+export type ReviewKind = 'events' | 'clubs'
+
+export interface Review {
+  id: string
+  author: string
+  /** 1 to 5 stars. */
+  rating: number
+  comment: string
+  createdAt: Date
+  /** Written by you. */
+  mine: boolean
+}
+
+export interface ReviewSummary {
+  /** Mean rating to one decimal, or null with no reviews. */
+  average: number | null
+  count: number
+  /** Newest first. */
+  reviews: Review[]
+}
+
+const toReview = (review: Review): Review => ({ ...review, createdAt: new Date(review.createdAt) })
+const reviewsPath = (kind: ReviewKind, id: string) => `/${kind}/${encodeURIComponent(id)}/reviews`
+
+export async function listReviews(kind: ReviewKind, id: string): Promise<ReviewSummary> {
+  const summary = await call<ReviewSummary>(reviewsPath(kind, id))
+  return { ...summary, reviews: summary.reviews.map(toReview) }
+}
+
+/** Adds your review, or replaces the one you already wrote. */
+export async function writeReview(kind: ReviewKind, id: string, review: { rating: number; comment: string }): Promise<Review> {
+  return toReview((await call<{ review: Review }>(reviewsPath(kind, id), 'PUT', review)).review)
+}
+
 export async function listCities(): Promise<City[]> {
   return (await call<{ cities: City[] }>('/cities')).cities
 }

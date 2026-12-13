@@ -5,6 +5,7 @@ import { useCurrentUser } from '../../../components/currentUser'
 import { AddSeatsDialog } from './AddSeatsDialog'
 import { BookDialog } from './BookDialog'
 import { EventCard } from './EventCard'
+import { EventDetails } from './EventDetails'
 import { EventFormDialog } from './EventFormDialog'
 
 interface EventGridProps {
@@ -13,12 +14,15 @@ interface EventGridProps {
   onChange: (event: EncoreEvent, now: EncoreEvent | null) => void
 }
 
-/** Event cards with saving and booking, and for admins editing, adding seats and deleting. */
+/** Event cards; each opens a full view with saving, booking, reviews and, for admins, editing, adding seats and deleting. */
 export function EventGrid({ events, onChange }: EventGridProps) {
   const { notify, refreshAfterBooking } = useDashboard()
   const isAdmin = useCurrentUser().role === 'admin'
   /** When the list was shown: events starting before this can't be booked. */
   const [shownAt] = useState(() => Date.now())
+  /** The event in the full view, by id so it shows the latest saved, seats and edits. */
+  const [openId, setOpenId] = useState<string | null>(null)
+  const opened = events.find((event) => event.id === openId)
   const [booking, setBooking] = useState<EncoreEvent | null>(null)
   const [editing, setEditing] = useState<EncoreEvent | null>(null)
   const [addingSeats, setAddingSeats] = useState<EncoreEvent | null>(null)
@@ -37,6 +41,7 @@ export function EventGrid({ events, onChange }: EventGridProps) {
     if (!window.confirm(`Delete ${event.name}? This can’t be undone.`)) return
     try {
       await deleteEvent(event.id)
+      setOpenId(null)
       onChange(event, null)
       notify(`Deleted ${event.name}.`)
     } catch (error) {
@@ -56,16 +61,19 @@ export function EventGrid({ events, onChange }: EventGridProps) {
     <>
       <ul className="mt-4 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
         {events.map((event) => (
-          <EventCard
-            key={event.id}
-            event={event}
-            started={event.startsAt.getTime() <= shownAt}
-            onBook={() => setBooking(event)}
-            onToggleSave={() => toggleSave(event)}
-            admin={isAdmin ? { onEdit: () => setEditing(event), onAddSeats: () => setAddingSeats(event), onDelete: () => remove(event) } : undefined}
-          />
+          <EventCard key={event.id} event={event} onOpen={() => setOpenId(event.id)} />
         ))}
       </ul>
+      {opened && (
+        <EventDetails
+          event={opened}
+          started={opened.startsAt.getTime() <= shownAt}
+          onClose={() => setOpenId(null)}
+          onBook={() => setBooking(opened)}
+          onToggleSave={() => toggleSave(opened)}
+          admin={isAdmin ? { onEdit: () => setEditing(opened), onAddSeats: () => setAddingSeats(opened), onDelete: () => remove(opened) } : undefined}
+        />
+      )}
       {booking && <BookDialog event={booking} onClose={() => setBooking(null)} onBooked={(done) => booked(booking, done)} />}
       {editing && (
         <EventFormDialog
