@@ -80,10 +80,10 @@ export const recommendedEvents: RecommendedEvent[] = [
 export const squad = {
   event: 'Neon Tides Live',
   friends: [
-    { name: 'Aarav', color: 'bg-sky' },
-    { name: 'Meera', color: 'bg-orchid' },
-    { name: 'Kabir', color: 'bg-gold' },
-    { name: 'Zoya', color: 'bg-signal' },
+    { name: 'Aarav', color: 'bg-signal text-white' },
+    { name: 'Meera', color: 'bg-ink text-stage' },
+    { name: 'Kabir', color: 'bg-signal-deep text-white' },
+    { name: 'Zoya', color: 'bg-mute text-stage' },
   ],
 }
 

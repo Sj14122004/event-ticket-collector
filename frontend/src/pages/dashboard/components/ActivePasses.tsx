@@ -10,21 +10,21 @@ function PassCard({ pass, onOpen }: { pass: Pass; onOpen: () => void }) {
   const left = useCountdown(pass.startsAt, 30_000)
   const soon = left.days === 0
   return (
-    <article className="flex overflow-hidden rounded-2xl border border-rim bg-panel">
+    <article className="flex overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="relative min-w-0 flex-1 p-5">
         <img src={pass.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
-        <div className="absolute inset-0 bg-gradient-to-r from-panel via-panel/90 to-panel/40" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/90 to-surface/40" aria-hidden="true" />
         <div className="relative">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-2xl tracking-wide text-white">{pass.title}</h3>
-            <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${soon ? 'bg-signal text-white' : 'bg-panel-raised text-zinc-300'}`}>
+            <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${soon ? 'bg-signal text-white' : 'bg-line/60 text-zinc-300'}`}>
               Starts in {formatTimeLeft(left)}
             </span>
           </div>
-          <p className="mt-1 text-sm text-zinc-400">{pass.venue}, {pass.seat}</p>
-          <p className="text-sm text-zinc-400">{dateFormat.format(pass.startsAt)}</p>
+          <p className="mt-1 text-sm text-mute">{pass.venue}, {pass.seat}</p>
+          <p className="text-sm text-mute">{dateFormat.format(pass.startsAt)}</p>
           {pass.perk && (
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-0.5 text-xs font-semibold text-gold">
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-signal/40 bg-signal/10 px-2.5 py-0.5 text-xs font-semibold text-signal">
               <StarIcon className="h-3.5 w-3.5" />
               {pass.perk}
             </p>
@@ -32,7 +32,7 @@ function PassCard({ pass, onOpen }: { pass: Pass; onOpen: () => void }) {
         </div>
       </div>
       {/* The tear-off stub. */}
-      <div className="flex w-36 shrink-0 flex-col items-center justify-center gap-3 border-l border-dashed border-rim bg-panel-raised p-4">
+      <div className="flex w-36 shrink-0 flex-col items-center justify-center gap-3 border-l border-dashed border-line bg-line/60 p-4">
         <PassBarcode code={pass.id} />
         <PillButton onClick={onOpen} aria-label={`Show the QR code for ${pass.title}`}>
           <QrIcon className="h-4 w-4" />

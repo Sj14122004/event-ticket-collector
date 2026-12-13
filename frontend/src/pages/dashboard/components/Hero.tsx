@@ -30,9 +30,9 @@ export function Hero({ firstName, pass, onOpenPass, onNotify }: HeroProps) {
   }
 
   return (
-    <section aria-labelledby="hero-title" className="relative overflow-hidden rounded-2xl border border-rim bg-panel">
+    <section aria-labelledby="hero-title" className="relative overflow-hidden rounded-2xl border border-line bg-surface">
       <img src={pass.image} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover opacity-90 sm:w-3/5" />
-      <div className="absolute inset-0 bg-gradient-to-r from-panel via-panel/95 to-panel/10" aria-hidden="true" />
+      <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/95 to-surface/10" aria-hidden="true" />
       <div className="relative max-w-xl p-6 sm:p-8">
         <h2 id="hero-title" className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Ready for tonight, {firstName}?</h2>
         <p className="mt-2 text-zinc-300">
@@ -40,7 +40,7 @@ export function Hero({ firstName, pass, onOpenPass, onNotify }: HeroProps) {
           {formatTimeLeft(left)}.
         </p>
         <div className="mt-6 flex flex-wrap gap-2.5">
-          <PillButton tone="gold" onClick={onOpenPass} className="h-10">
+          <PillButton tone="red" onClick={onOpenPass} className="h-10">
             <QrIcon className="h-4 w-4" />
             View ticket QR
           </PillButton>
@@ -48,12 +48,12 @@ export function Hero({ firstName, pass, onOpenPass, onNotify }: HeroProps) {
             href={mapsUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-rim bg-panel-raised/80 px-3.5 text-sm font-semibold text-zinc-100 hover:border-zinc-500"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-line/60 px-3.5 text-sm font-semibold text-ink hover:border-zinc-500"
           >
             <PinIcon className="h-4 w-4" />
             Directions
           </a>
-          <PillButton onClick={share} className="h-10 bg-panel-raised/80">
+          <PillButton onClick={share} className="h-10 bg-line/60">
             <ShareIcon className="h-4 w-4" />
             Share with your squad
           </PillButton>

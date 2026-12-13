@@ -24,23 +24,23 @@ const itemClass = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] fo
 export function Sidebar({ nextPass, onOpenPass }: { nextPass: Pass; onOpenPass: () => void }) {
   const left = useCountdown(nextPass.startsAt, 30_000)
   return (
-    <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-rim px-3 py-5 lg:flex">
+    <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-60 shrink-0 flex-col border-r border-line px-3 py-5 lg:flex">
       <nav aria-label="Main">
         <ul className="space-y-1">
           {items.map((item) => (
             <li key={item.label}>
               {item.to === '/dashboard' ? (
-                <Link to={item.to} aria-current="page" className={`${itemClass} bg-panel-raised text-white shadow-[inset_3px_0_0_var(--color-signal)]`}>
+                <Link to={item.to} aria-current="page" className={`${itemClass} bg-line/60 text-white shadow-[inset_3px_0_0_var(--color-signal)]`}>
                   {item.icon}
                   {item.label}
                 </Link>
               ) : item.to ? (
-                <Link to={item.to} className={`${itemClass} text-zinc-400 hover:bg-panel hover:text-zinc-100`}>
+                <Link to={item.to} className={`${itemClass} text-mute hover:bg-surface hover:text-ink`}>
                   {item.icon}
                   {item.label}
                 </Link>
               ) : item.href ? (
-                <a href={item.href} className={`${itemClass} text-zinc-400 hover:bg-panel hover:text-zinc-100`}>
+                <a href={item.href} className={`${itemClass} text-mute hover:bg-surface hover:text-ink`}>
                   {item.icon}
                   {item.label}
                 </a>
@@ -48,7 +48,7 @@ export function Sidebar({ nextPass, onOpenPass }: { nextPass: Pass; onOpenPass: 
                 <span aria-disabled="true" className={`${itemClass} cursor-default text-zinc-600`}>
                   {item.icon}
                   {item.label}
-                  <span className="ml-auto rounded bg-panel-raised px-1.5 py-0.5 text-[11px] text-zinc-500">Soon</span>
+                  <span className="ml-auto rounded bg-line/60 px-1.5 py-0.5 text-[11px] text-zinc-500">Soon</span>
                 </span>
               )}
             </li>
@@ -59,13 +59,13 @@ export function Sidebar({ nextPass, onOpenPass }: { nextPass: Pass; onOpenPass: 
       <button
         type="button"
         onClick={onOpenPass}
-        className="mt-auto rounded-2xl border border-rim bg-panel p-4 text-left hover:border-zinc-500"
+        className="mt-auto rounded-2xl border border-line bg-surface p-4 text-left hover:border-zinc-500"
       >
-        <span className="block text-sm font-semibold text-zinc-100">Next pass</span>
-        <span className="block text-sm text-zinc-400">
+        <span className="block text-sm font-semibold text-ink">Next pass</span>
+        <span className="block text-sm text-mute">
           {nextPass.venue} in {formatTimeLeft(left)}
         </span>
-        <span className="mt-3 flex items-center justify-between rounded-xl bg-gradient-to-r from-orchid/40 via-sky/30 to-sky/50 p-2.5">
+        <span className="mt-3 flex items-center justify-between rounded-xl bg-gradient-to-r from-signal-deep/70 to-signal/50 p-2.5">
           <span className="font-display text-lg tracking-wide text-white">{nextPass.title}</span>
           <PassQrCode code={nextPass.id} className="h-12 w-12" />
         </span>

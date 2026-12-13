@@ -19,23 +19,23 @@ export function RightRail({ pass, onOpenPass, onNotify }: RightRailProps) {
           type="button"
           onClick={onOpenPass}
           aria-label={`Show the QR code for ${pass.title}`}
-          className="flex w-full items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-orchid/70 via-sky/50 to-sky/70 p-4 hover:brightness-110"
+          className="flex w-full items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-signal-deep via-signal to-signal-deep p-4 hover:brightness-110"
         >
           <PassBarcode code={pass.id} className="h-14 w-24" />
           <PassQrCode code={pass.id} className="h-20 w-20" />
         </button>
-        <p className="mt-3 rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-center text-sm font-semibold text-gold">Free welcome drink included</p>
+        <p className="mt-3 rounded-lg border border-signal/30 bg-signal/10 px-3 py-2 text-center text-sm font-semibold text-signal">Free welcome drink included</p>
       </Panel>
 
       <Panel title="Squad and friends" icon={<UsersIcon className="h-4 w-4" />} id="squad">
         <div className="flex justify-center -space-x-2">
           {squad.friends.map((friend) => (
-            <span key={friend.name} title={friend.name} className={`grid h-10 w-10 place-items-center rounded-full border-2 border-panel text-sm font-bold text-zinc-950 ${friend.color}`}>
+            <span key={friend.name} title={friend.name} className={`grid h-10 w-10 place-items-center rounded-full border-2 border-surface text-sm font-bold text-zinc-950 ${friend.color}`}>
               {friend.name[0]}
             </span>
           ))}
         </div>
-        <p className="mt-2 text-center text-sm text-zinc-400">
+        <p className="mt-2 text-center text-sm text-mute">
           {squad.friends.length} friends are going to {squad.event} tonight
         </p>
         <PillButton className="mt-3 w-full" onClick={() => onNotify('Splitting the bill is coming soon.')}>Split the bill</PillButton>
@@ -44,15 +44,15 @@ export function RightRail({ pass, onOpenPass, onNotify }: RightRailProps) {
       <Panel title="Rewards" icon={<GiftIcon className="h-4 w-4" />} id="rewards">
         <p className="flex items-baseline justify-between text-sm text-zinc-300">
           <span>{loyalty.tier} tier</span>
-          <span className="tabular-nums text-zinc-100">
+          <span className="tabular-nums text-ink">
             <strong>{loyalty.points.toLocaleString()}</strong> / {loyalty.nextTierAt.toLocaleString()} points
           </span>
         </p>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-night" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to the next tier">
-          <div className="h-full rounded-full bg-gradient-to-r from-orchid to-sky" style={{ width: `${progress}%` }} />
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-stage" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to the next tier">
+          <div className="h-full rounded-full bg-gradient-to-r from-signal-deep to-signal" style={{ width: `${progress}%` }} />
         </div>
-        <p className="mt-2 text-sm text-zinc-400">{loyalty.nextTierAt - loyalty.points} points to Diamond. Now: {loyalty.perk}.</p>
-        <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-gold">
+        <p className="mt-2 text-sm text-mute">{loyalty.nextTierAt - loyalty.points} points to Diamond. Now: {loyalty.perk}.</p>
+        <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-signal">
           <FlameIcon className="h-4 w-4" />
           {loyalty.streakDays}-day streak, keep it going
         </p>
@@ -66,7 +66,7 @@ export function RightRail({ pass, onOpenPass, onNotify }: RightRailProps) {
                 <PinIcon className="h-4 w-4" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-zinc-100">{venue.name}</span>
+                <span className="block truncate text-sm font-semibold text-ink">{venue.name}</span>
                 <span className="block text-xs text-zinc-500">{venue.area}, {venue.distanceKm} km</span>
               </span>
             </li>

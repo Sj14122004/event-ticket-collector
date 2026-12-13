@@ -14,24 +14,24 @@ export function Recommended({ events, search, onClearSearch }: { events: Recomme
         {query ? `Results for “${search.trim()}”` : 'Recommended for you'}
       </h2>
       {shown.length === 0 ? (
-        <p className="mt-4 rounded-2xl border border-rim bg-panel p-6 text-zinc-400">
+        <p className="mt-4 rounded-2xl border border-line bg-surface p-6 text-mute">
           Nothing matches that yet.{' '}
-          <button type="button" onClick={onClearSearch} className="font-semibold text-gold underline-offset-4 hover:underline">Clear the search</button>{' '}
+          <button type="button" onClick={onClearSearch} className="font-semibold text-signal underline-offset-4 hover:underline">Clear the search</button>{' '}
           to see every recommendation.
         </p>
       ) : (
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {shown.map((event) => (
-            <li key={event.id} className="group overflow-hidden rounded-2xl border border-rim bg-panel">
+            <li key={event.id} className="group overflow-hidden rounded-2xl border border-line bg-surface">
               <div className="aspect-[16/9] overflow-hidden">
                 <img src={event.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />
               </div>
               <div className="p-4">
                 <h3 className="font-bold text-white">{event.title}</h3>
-                <p className="mt-0.5 text-sm text-zinc-400">
+                <p className="mt-0.5 text-sm text-mute">
                   {dateFormat.format(event.date)}, {event.venue}. From ${event.price}
                 </p>
-                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gold">
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-signal">
                   <GiftIcon className="h-3.5 w-3.5" />
                   {event.perk}
                 </p>

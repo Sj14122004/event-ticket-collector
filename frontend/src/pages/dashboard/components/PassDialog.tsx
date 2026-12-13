@@ -17,14 +17,14 @@ export function PassDialog({ pass, onClose }: { pass: Pass; onClose: () => void 
       ref={dialogRef}
       aria-labelledby="pass-title"
       onClose={onClose}
-      className="m-auto w-[calc(100%-2.5rem)] max-w-sm rounded-2xl border border-rim bg-panel p-6 text-zinc-100 backdrop:bg-black/70"
+      className="m-auto w-[calc(100%-2.5rem)] max-w-sm rounded-2xl border border-line bg-surface p-6 text-ink backdrop:bg-black/70"
     >
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 id="pass-title" className="font-display text-2xl tracking-wide">{pass.title}</h2>
-          <p className="text-sm text-zinc-400">{timeFormat.format(pass.startsAt)}</p>
+          <p className="text-sm text-mute">{timeFormat.format(pass.startsAt)}</p>
         </div>
-        <button type="button" onClick={() => dialogRef.current?.close()} className="rounded-lg p-1.5 text-zinc-400 hover:bg-panel-raised hover:text-white" aria-label="Close">
+        <button type="button" onClick={() => dialogRef.current?.close()} className="rounded-lg p-1.5 text-mute hover:bg-line/60 hover:text-white" aria-label="Close">
           <CloseIcon />
         </button>
       </div>

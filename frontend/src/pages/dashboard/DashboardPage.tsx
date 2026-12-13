@@ -32,7 +32,7 @@ export default function DashboardPage() {
   }, [notice])
 
   return (
-    <div className="dashboard min-h-screen bg-night text-zinc-200">
+    <div className="dashboard min-h-screen bg-stage text-ink">
       <TopBar user={user} search={search} onSearch={setSearch} onNotify={setNotice} />
       <div className="flex">
         <Sidebar nextPass={tonight} onOpenPass={() => setOpenPass(tonight)} />
@@ -58,7 +58,7 @@ export default function DashboardPage() {
       <p
         role="status"
         aria-live="polite"
-        className={`fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-rim bg-panel-raised px-4 py-2.5 text-sm text-zinc-100 shadow-lg transition-opacity ${notice ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-line bg-line/60 px-4 py-2.5 text-sm text-ink shadow-lg transition-opacity ${notice ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
         {notice}
       </p>
