@@ -214,4 +214,13 @@ export const migrations: Migration[] = [
       CREATE INDEX bill_split_members_user_id_idx ON bill_split_members (user_id);
     `,
   },
+  {
+    name: '010_add_user_settings',
+    sql: `
+      -- Where the user is (to show events near them) and how the app looks for them.
+      ALTER TABLE users
+        ADD COLUMN city  text,
+        ADD COLUMN theme text NOT NULL DEFAULT 'system' CHECK (theme IN ('dark', 'light', 'system'));
+    `,
+  },
 ]

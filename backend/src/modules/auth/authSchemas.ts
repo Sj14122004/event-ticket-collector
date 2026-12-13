@@ -8,7 +8,7 @@ const email = z
   .pipe(z.email({ error: 'Enter a valid email address, like name@example.com.' }))
 
 /** New passwords. The upper limit keeps hashing cost bounded. */
-const newPassword = z
+export const newPassword = z
   .string({ error: 'Enter a password.' })
   .min(8, 'Use at least 8 characters.')
   .max(128, 'Use 128 characters or fewer.')

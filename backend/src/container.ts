@@ -17,6 +17,7 @@ import { PgWebAuthnChallengeRepository } from './modules/auth/postgres/pgWebAuth
 import { JwtTokenService } from './modules/auth/tokenService'
 import { BookingService } from './modules/bookings/bookingService'
 import { PgBookingRepository } from './modules/bookings/pgBookingRepository'
+import { SettingsService } from './modules/settings/settingsService'
 import { PgSplitRepository } from './modules/splits/pgSplitRepository'
 import { SplitService } from './modules/splits/splitService'
 import { EventService } from './modules/events/eventService'
@@ -46,11 +47,12 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     : new UnconfiguredGoogleSignIn()
 
   const users = new PgUserRepository(pool)
+  const hasher = new ScryptPasswordHasher()
   const authService = new AuthService({
     users,
     loginFailures: new PgLoginFailureRepository(pool),
     oneTimeTokens: new PgOneTimeTokenRepository(pool),
-    hasher: new ScryptPasswordHasher(),
+    hasher,
     tokens,
     captcha,
     emails: emails ?? new ConsoleEmailSender(),
@@ -66,12 +68,15 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     relyingParty: config.relyingParty,
   })
 
-  const eventService = new EventService({ events: new PgEventRepository(pool), venues: new PgVenueRepository(pool) })
+  const venues = new PgVenueRepository(pool)
+  const eventService = new EventService({ events: new PgEventRepository(pool), venues })
+  const settingsService = new SettingsService({ pool, users, venues, hasher })
 
   return createApp({
     authService,
     passkeyService,
     eventService,
+    settingsService,
     splitService: new SplitService({ splits: new PgSplitRepository(pool) }),
     bookingService: new BookingService({ bookings: new PgBookingRepository(pool) }),
     tokens,

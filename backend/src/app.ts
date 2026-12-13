@@ -12,6 +12,8 @@ import type { SessionCookieSettings } from './modules/auth/sessionCookie'
 import type { TokenService } from './modules/auth/tokenService'
 import { buildBookingRouter } from './modules/bookings/bookingRoutes'
 import type { BookingService } from './modules/bookings/bookingService'
+import { buildSettingsRouter } from './modules/settings/settingsRoutes'
+import type { SettingsService } from './modules/settings/settingsService'
 import { buildSplitRouter } from './modules/splits/splitRoutes'
 import type { SplitService } from './modules/splits/splitService'
 import { buildEventRouter } from './modules/events/eventRoutes'
@@ -37,6 +39,7 @@ export interface AppDependencies {
   eventService?: EventService
   bookingService?: BookingService
   splitService?: SplitService
+  settingsService?: SettingsService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -91,6 +94,9 @@ export function createApp(deps: AppDependencies) {
   )
 
   const writeLimiter = limiter(windowMs, deps.rateLimits.writeRequests ?? apiRequests)
+  if (deps.settingsService) {
+    app.use('/api/me', buildSettingsRouter({ settingsService: deps.settingsService, tokens: deps.tokens, writeLimiter, credentialLimiter }))
+  }
   if (deps.eventService) app.use('/api', buildEventRouter({ eventService: deps.eventService, tokens: deps.tokens, writeLimiter }))
   if (deps.splitService) app.use('/api/splits', buildSplitRouter({ splitService: deps.splitService, tokens: deps.tokens, writeLimiter }))
   if (deps.bookingService) app.use('/api', buildBookingRouter({ bookingService: deps.bookingService, tokens: deps.tokens, writeLimiter }))
