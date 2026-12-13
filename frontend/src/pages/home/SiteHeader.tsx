@@ -1,5 +1,6 @@
 import { Logo } from '../../components/Logo'
 import { ButtonLink } from '../../components/ButtonLink'
+import { useSignedInUser } from '../../components/currentUser'
 
 const sectionLinks = [
   { href: '#how-it-works', label: 'How it works' },
@@ -9,6 +10,7 @@ const sectionLinks = [
 ]
 
 export function SiteHeader() {
+  const user = useSignedInUser()
   return (
     <header className="absolute inset-x-0 top-0 z-20">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5" aria-label="Main">
@@ -20,9 +22,16 @@ export function SiteHeader() {
             </li>
           ))}
         </ul>
+        {/* Logged in: one way back to the dashboard. Still checking: nothing, so the buttons don't flicker. */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <a href="/login" className="text-sm font-bold text-ink hover:text-signal">Sign in</a>
-          <ButtonLink href="/signup">Create account</ButtonLink>
+          {user ? (
+            <ButtonLink href="/dashboard">Go to dashboard</ButtonLink>
+          ) : user === null ? (
+            <>
+              <a href="/login" className="text-sm font-bold text-ink hover:text-signal">Sign in</a>
+              <ButtonLink href="/signup">Create account</ButtonLink>
+            </>
+          ) : null}
         </div>
       </nav>
     </header>

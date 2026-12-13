@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { RedirectIfSignedIn } from './components/RedirectIfSignedIn'
 import { RequireAuth } from './components/RequireAuth'
 import HomePage from './pages/home/HomePage'
 import AuthPage from './pages/auth/AuthPage'
@@ -13,8 +14,8 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/login" element={<AuthPage key="login" initialMode="login" />} />
-      <Route path="/signup" element={<AuthPage key="signup" initialMode="signup" />} />
+      <Route path="/login" element={<RedirectIfSignedIn><AuthPage key="login" initialMode="login" /></RedirectIfSignedIn>} />
+      <Route path="/signup" element={<RedirectIfSignedIn><AuthPage key="signup" initialMode="signup" /></RedirectIfSignedIn>} />
       <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
       <Route path="/dashboard/:section" element={<RequireAuth><DashboardPage /></RequireAuth>} />
       <Route path="/account" element={<RequireAuth><AccountPage /></RequireAuth>} />
