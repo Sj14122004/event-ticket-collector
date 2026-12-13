@@ -7,6 +7,28 @@ const optionalText = z
   .optional()
   .transform((value) => value?.trim() || undefined)
 
+/** A comma-separated list setting, e.g. "https://a.example, https://b.example". */
+const splitList = (value: string) =>
+  value
+    .split(',')
+    .map((item) => item.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+
+/** A bare domain such as "localhost" or "encore.example.com": no scheme, port or path. */
+const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/
+
+/** WebAuthn only lets a page use passkeys for its own domain or a parent of it. */
+function isOriginOnDomain(origin: string, domain: string): boolean {
+  let url: URL
+  try {
+    url = new URL(origin)
+  } catch {
+    return false
+  }
+  const isBareOrigin = url.origin === origin && (url.protocol === 'https:' || url.protocol === 'http:')
+  return isBareOrigin && (url.hostname === domain || url.hostname.endsWith(`.${domain}`))
+}
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -32,6 +54,10 @@ const schema = z
     TURNSTILE_SECRET_KEY: optionalText,
     GOOGLE_CLIENT_ID: optionalText,
     GOOGLE_CLIENT_SECRET: optionalText,
+    /** Passkeys: the domain they belong to, the frontend origins allowed to use them, and the name browsers show. */
+    RP_ID: z.string().trim().toLowerCase().regex(DOMAIN, 'must be a bare domain such as encore.example.com (no https://, port or path)').default('localhost'),
+    RP_ORIGIN: z.string().default('http://localhost:5173'),
+    RP_NAME: z.string().trim().min(1, 'must not be blank').default('Encore'),
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.TURNSTILE_SECRET_KEY, {
     path: ['TURNSTILE_SECRET_KEY'],
@@ -44,6 +70,18 @@ const schema = z
   .refine((env) => !env.GOOGLE_CLIENT_SECRET || env.GOOGLE_CLIENT_ID, {
     path: ['GOOGLE_CLIENT_ID'],
     message: 'is required when GOOGLE_CLIENT_SECRET is set',
+  })
+  .refine((env) => splitList(env.RP_ORIGIN).every((origin) => isOriginOnDomain(origin, env.RP_ID)), {
+    path: ['RP_ORIGIN'],
+    message: 'must list origins (https://host[:port], no path) on RP_ID or one of its subdomains',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.RP_ID !== 'localhost', {
+    path: ['RP_ID'],
+    message: "must be your site's domain in production, e.g. encore.example.com",
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || splitList(env.RP_ORIGIN).every((origin) => origin.startsWith('https://')), {
+    path: ['RP_ORIGIN'],
+    message: 'must use https:// in production',
   })
 
 function parseTrustProxy(value: string): boolean | number {
@@ -66,7 +104,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   return {
     env: e.NODE_ENV,
     port: e.PORT,
-    corsOrigins: e.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean),
+    corsOrigins: splitList(e.CORS_ORIGIN),
     appUrl: e.APP_URL,
     database: {
       host: e.DB_HOST,
@@ -87,5 +125,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     /** Google sign-in, when both settings are present. */
     google:
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : undefined,
+    /** The passkey relying party (see PasskeyService). */
+    relyingParty: { id: e.RP_ID, name: e.RP_NAME, origins: splitList(e.RP_ORIGIN) },
   }
 }
