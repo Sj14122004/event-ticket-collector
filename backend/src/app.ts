@@ -12,6 +12,8 @@ import type { SessionCookieSettings } from './modules/auth/sessionCookie'
 import type { TokenService } from './modules/auth/tokenService'
 import { buildBookingRouter } from './modules/bookings/bookingRoutes'
 import type { BookingService } from './modules/bookings/bookingService'
+import { buildInsightsRouter } from './modules/insights/insightsRoutes'
+import type { InsightsService } from './modules/insights/insightsService'
 import { buildNotificationRouter } from './modules/notifications/notificationRoutes'
 import type { PgNotificationRepository } from './modules/notifications/pgNotificationRepository'
 import { buildSettingsRouter } from './modules/settings/settingsRoutes'
@@ -43,6 +45,7 @@ export interface AppDependencies {
   splitService?: SplitService
   settingsService?: SettingsService
   notifications?: PgNotificationRepository
+  insightsService?: InsightsService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -104,6 +107,7 @@ export function createApp(deps: AppDependencies) {
   if (deps.notifications) {
     app.use('/api/notifications', buildNotificationRouter({ notifications: deps.notifications, tokens: deps.tokens, writeLimiter }))
   }
+  if (deps.insightsService) app.use('/api', buildInsightsRouter({ insightsService: deps.insightsService, tokens: deps.tokens, writeLimiter }))
   if (deps.splitService) app.use('/api/splits', buildSplitRouter({ splitService: deps.splitService, tokens: deps.tokens, writeLimiter }))
   if (deps.bookingService) app.use('/api', buildBookingRouter({ bookingService: deps.bookingService, tokens: deps.tokens, writeLimiter }))
 

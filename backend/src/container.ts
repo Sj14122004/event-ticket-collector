@@ -17,6 +17,7 @@ import { PgWebAuthnChallengeRepository } from './modules/auth/postgres/pgWebAuth
 import { JwtTokenService } from './modules/auth/tokenService'
 import { BookingService } from './modules/bookings/bookingService'
 import { PgBookingRepository } from './modules/bookings/pgBookingRepository'
+import { InsightsService } from './modules/insights/insightsService'
 import { PgNotificationRepository } from './modules/notifications/pgNotificationRepository'
 import { SettingsService } from './modules/settings/settingsService'
 import { PgSplitRepository } from './modules/splits/pgSplitRepository'
@@ -80,6 +81,7 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     eventService,
     settingsService,
     notifications,
+    insightsService: new InsightsService({ pool }),
     splitService: new SplitService({ splits: new PgSplitRepository(pool), notifier: notifications }),
     bookingService: new BookingService({ bookings: new PgBookingRepository(pool), notifier: notifications }),
     tokens,

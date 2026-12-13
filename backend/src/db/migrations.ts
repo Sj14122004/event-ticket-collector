@@ -242,4 +242,17 @@ export const migrations: Migration[] = [
       CREATE UNIQUE INDEX notifications_dedupe_key ON notifications (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
     `,
   },
+  {
+    name: '012_create_perk_entries',
+    sql: `
+      -- Free entries into weekly contests; the week is named by the date its contest closes.
+      CREATE TABLE perk_entries (
+        user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        contest    text NOT NULL CHECK (contest IN ('draw', 'raffle')),
+        week_of    date NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, contest, week_of)
+      );
+    `,
+  },
 ]
