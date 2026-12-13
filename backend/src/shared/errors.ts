@@ -136,6 +136,24 @@ export class EventHasBookingsError extends AppError {
   }
 }
 
+export class SplitFullError extends AppError {
+  constructor() {
+    super(409, 'SPLIT_FULL', 'This split already has everyone it needs.')
+  }
+}
+
+export class SplitExistsError extends AppError {
+  constructor() {
+    super(409, 'SPLIT_EXISTS', 'You already have an open split for this event.')
+  }
+}
+
+export class HostCannotLeaveError extends AppError {
+  constructor() {
+    super(409, 'HOST_CANNOT_LEAVE', 'You started this split. Close it instead of leaving.')
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor() {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')

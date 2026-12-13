@@ -25,6 +25,9 @@ const CATEGORY_IMAGES: Record<EventCategory, string> = {
   esports: 'esports',
 }
 
+/** An event's own picture, or its category's. */
+export const eventImage = (category: EventCategory, imageUrl: string | null) => imageUrl ?? `/images/events/${CATEGORY_IMAGES[category]}.webp`
+
 export interface EventInput {
   /** Leave out to have one made up from the name. */
   code?: string
@@ -170,7 +173,7 @@ export class EventService {
   private toView({ venue, imageUrl, ...event }: EventRecord, viewer: Actor): EventView {
     return {
       ...event,
-      imageUrl: imageUrl ?? `/images/events/${CATEGORY_IMAGES[event.category]}.webp`,
+      imageUrl: eventImage(event.category, imageUrl),
       venue: { id: venue.id, name: venue.name, area: venue.area, city: venue.city },
       isMine: event.createdBy === viewer.id,
       soldOut: event.seatsAvailable === 0,

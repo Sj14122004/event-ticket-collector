@@ -12,6 +12,8 @@ import type { SessionCookieSettings } from './modules/auth/sessionCookie'
 import type { TokenService } from './modules/auth/tokenService'
 import { buildBookingRouter } from './modules/bookings/bookingRoutes'
 import type { BookingService } from './modules/bookings/bookingService'
+import { buildSplitRouter } from './modules/splits/splitRoutes'
+import type { SplitService } from './modules/splits/splitService'
 import { buildEventRouter } from './modules/events/eventRoutes'
 import type { EventService } from './modules/events/eventService'
 import { TooManyRequestsError } from './shared/errors'
@@ -34,6 +36,7 @@ export interface AppDependencies {
   /** Events, venues and cities. Left out by tests that only exercise sign-in. */
   eventService?: EventService
   bookingService?: BookingService
+  splitService?: SplitService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -89,6 +92,7 @@ export function createApp(deps: AppDependencies) {
 
   const writeLimiter = limiter(windowMs, deps.rateLimits.writeRequests ?? apiRequests)
   if (deps.eventService) app.use('/api', buildEventRouter({ eventService: deps.eventService, tokens: deps.tokens, writeLimiter }))
+  if (deps.splitService) app.use('/api/splits', buildSplitRouter({ splitService: deps.splitService, tokens: deps.tokens, writeLimiter }))
   if (deps.bookingService) app.use('/api', buildBookingRouter({ bookingService: deps.bookingService, tokens: deps.tokens, writeLimiter }))
 
   app.use(notFoundHandler)

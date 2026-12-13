@@ -189,4 +189,29 @@ export const migrations: Migration[] = [
       CREATE INDEX bookings_event_id_idx ON bookings (event_id);
     `,
   },
+  {
+    name: '009_create_bill_splits',
+    sql: `
+      -- "I want to split N tickets for this event": the host plus whoever joins share the bill.
+      CREATE TABLE bill_splits (
+        id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        event_id   uuid NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        host_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        seats      integer NOT NULL CHECK (seats BETWEEN 2 AND 10),
+        note       text NOT NULL DEFAULT '' CHECK (char_length(note) <= 200),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        closed_at  timestamptz
+      );
+      -- One open split per host per event.
+      CREATE UNIQUE INDEX bill_splits_one_open_per_host ON bill_splits (event_id, host_id) WHERE closed_at IS NULL;
+
+      CREATE TABLE bill_split_members (
+        split_id  uuid NOT NULL REFERENCES bill_splits (id) ON DELETE CASCADE,
+        user_id   uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        joined_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+        PRIMARY KEY (split_id, user_id)
+      );
+      CREATE INDEX bill_split_members_user_id_idx ON bill_split_members (user_id);
+    `,
+  },
 ]
