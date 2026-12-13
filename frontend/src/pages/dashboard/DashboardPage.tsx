@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate, NavLink, useNavigate, useParams } from 'react-router'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Navigate, NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useCurrentUser } from '../../components/currentUser'
-import { getRewards, getSettings, listMyBookings, type Theme } from '../../services/api'
+import { abandonPayment, getRewards, getSettings, listMyBookings, syncPayment, type Theme } from '../../services/api'
 import { PassDialog } from './components/PassDialog'
 import { ChatAssistant } from './components/ChatAssistant'
 import { PerksRow } from './components/PerksRow'
@@ -72,6 +72,8 @@ export default function DashboardPage() {
     }),
     [bookings, settings, rewards, notify],
   )
+
+  usePaymentReturn(notify, data.refreshAfterBooking)
 
   useEffect(() => {
     if (!notice) return
@@ -169,4 +171,48 @@ export default function DashboardPage() {
       </div>
     </DashboardContext.Provider>
   )
+}
+
+const PAYMENT_CHECKS = 6
+const PAYMENT_CHECK_MS = 2000
+
+/**
+ * Stripe sends buyers back with ?paid=<booking> (paid) or ?unpaid=<booking> (left without paying).
+ * Confirms the first, waiting a few seconds if Stripe is still finishing, and releases the seats for the second.
+ */
+function usePaymentReturn(notify: (message: string) => void, refresh: () => void) {
+  const [params, setParams] = useSearchParams()
+  const paid = params.get('paid')
+  const unpaid = params.get('unpaid')
+  // Each return is handled once, even though clearing the address re-renders (and StrictMode runs effects twice).
+  const handled = useRef(new Set<string>())
+
+  useEffect(() => {
+    const bookingId = paid ?? unpaid
+    if (!bookingId || handled.current.has(bookingId)) return
+    handled.current.add(bookingId)
+    setParams({}, { replace: true })
+
+    async function confirm(id: string) {
+      for (let check = 0; check < PAYMENT_CHECKS; check++) {
+        const booking = await syncPayment(id)
+        if (booking.status === 'confirmed') {
+          notify(`Payment received. You’re going to ${booking.event.name}! Pass code ${booking.passCode}.`)
+          refresh()
+          return
+        }
+        if (booking.status !== 'pending') {
+          notify('That payment didn’t go through, so the seats were released. Try booking again.')
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, PAYMENT_CHECK_MS))
+      }
+      notify('Your payment is still processing. Your ticket will appear here once Stripe confirms it.')
+    }
+
+    const work = paid ? confirm(bookingId) : abandonPayment(bookingId).then(() => notify('Payment cancelled. Your held seats are back on sale.'))
+    work.catch((error: Error) => notify(error.message))
+    // Runs once per return from Stripe; the ids are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paid, unpaid])
 }

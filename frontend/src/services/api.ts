@@ -150,7 +150,8 @@ export interface Booking {
   discount: number
   totalPrice: number
   promoCode: string | null
-  status: 'confirmed' | 'cancelled'
+  /** pending: held while paying on Stripe; expired: the payment was abandoned or ran out of time. */
+  status: 'pending' | 'confirmed' | 'cancelled' | 'expired'
   createdAt: Date
   cancelledAt: Date | null
   event: {
@@ -180,8 +181,39 @@ export async function listMyBookings(): Promise<Booking[]> {
   return (await call<{ bookings: Booking[] }>('/bookings/me')).bookings.map(toBooking)
 }
 
-export async function cancelBooking(id: string): Promise<Booking> {
-  return toBooking((await call<{ booking: Booking }>(`/bookings/${encodeURIComponent(id)}/cancel`, 'POST')).booking)
+export interface Refund {
+  amount: number
+  withinDays: number
+}
+
+/** Cancels a booking; a booking paid through Stripe is refunded. */
+export async function cancelBooking(id: string): Promise<{ booking: Booking; refund: Refund | null }> {
+  const result = await call<{ booking: Booking; refund: Refund | null }>(`/bookings/${encodeURIComponent(id)}/cancel`, 'POST')
+  return { booking: toBooking(result.booking), refund: result.refund }
+}
+
+// Payments (Stripe Checkout)
+
+/** Whether tickets are paid for on Stripe (true) or booked straight away (false). */
+export async function paymentsEnabled(): Promise<boolean> {
+  return (await call<{ payments: { enabled: boolean } }>('/payments/config')).payments.enabled
+}
+
+/** Holds the seats and returns Stripe's payment page; free tickets come back already booked. */
+export async function startCheckout(eventId: string, tickets: number, promoCode?: string): Promise<{ checkoutUrl: string } | { booking: Booking }> {
+  const body = { tickets, promoCode: promoCode?.trim() || undefined }
+  const result = await call<{ checkoutUrl?: string; booking?: Booking }>(`/events/${encodeURIComponent(eventId)}/checkout`, 'POST', body)
+  return result.checkoutUrl ? { checkoutUrl: result.checkoutUrl } : { booking: toBooking(result.booking as Booking) }
+}
+
+/** Back from Stripe: asks how the payment went. */
+export async function syncPayment(bookingId: string): Promise<Booking> {
+  return toBooking((await call<{ booking: Booking }>(`/bookings/${encodeURIComponent(bookingId)}/payment/sync`, 'POST')).booking)
+}
+
+/** Left Stripe without paying: release the held seats. */
+export async function abandonPayment(bookingId: string): Promise<void> {
+  await call<void>(`/bookings/${encodeURIComponent(bookingId)}/payment/abandon`, 'POST')
 }
 
 // Squad bill splits

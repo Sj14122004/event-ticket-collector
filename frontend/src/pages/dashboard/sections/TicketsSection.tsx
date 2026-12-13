@@ -12,11 +12,15 @@ export function TicketsSection({ onOpen, onDiscover }: { onOpen: (pass: Pass) =>
   const history = pastOrCancelled(bookings.data)
 
   async function cancel(pass: Pass) {
-    if (!window.confirm(`Cancel your booking for ${pass.title}? Your seats go back on sale.`)) return
+    if (!window.confirm(`Cancel your booking for ${pass.title}? Your seats go back on sale, and a paid booking is refunded.`)) return
     try {
-      await cancelBooking(pass.bookingId)
+      const { refund } = await cancelBooking(pass.bookingId)
       refreshAfterBooking()
-      notify(`Cancelled. Your seats for ${pass.title} are back on sale.`)
+      notify(
+        refund
+          ? `Cancelled. Your refund of ${rupees(refund.amount)} will reach your original payment method within ${refund.withinDays} days.`
+          : `Cancelled. Your seats for ${pass.title} are back on sale.`,
+      )
     } catch (error) {
       notify((error as Error).message)
     }
