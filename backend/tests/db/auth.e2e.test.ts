@@ -3,6 +3,7 @@ import { loadConfig } from '../../src/config/env'
 import { buildApplication } from '../../src/container'
 import { PLACEHOLDER_CAPTCHA_TOKEN } from '../../src/modules/auth/captchaVerifier'
 import { RecordingEmailSender } from '../support/inMemoryAuthStores'
+import { cookiePairFrom } from '../support/testApp'
 import { createTestDatabase, type TestDatabase } from '../support/testDatabase'
 
 /** The fully wired application (PostgreSQL repositories and all), exercised over HTTP. */
@@ -38,7 +39,7 @@ describe('auth API end to end on PostgreSQL', () => {
     await api.post('/api/auth/check-email').send({ email: 'asha@example.com' }).expect(200, { exists: true })
 
     const login = await api.post('/api/auth/login').send({ email: 'asha@example.com', password: asha.password }).expect(200)
-    const me = await api.get('/api/auth/me').set('Authorization', `Bearer ${login.body.token}`).expect(200)
+    const me = await api.get('/api/auth/me').set('Cookie', cookiePairFrom(login)).expect(200)
     expect(me.body.user).toEqual(signUp.body.user)
   })
 

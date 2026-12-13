@@ -1,5 +1,5 @@
 import { asha } from '../support/authServiceHarness'
-import { createTestApp, createTestAppWithAsha } from '../support/testApp'
+import { cookiePairFrom, createTestApp, createTestAppWithAsha } from '../support/testApp'
 import { FakeCaptchaVerifier } from '../support/inMemoryAuthStores'
 
 describe('POST /api/auth/check-email', () => {
@@ -18,12 +18,13 @@ describe('POST /api/auth/check-email', () => {
 })
 
 describe('POST /api/auth/register', () => {
-  it('creates the account and returns a token and the public user', async () => {
-    const { api, tokens } = createTestApp()
+  it('creates the account, returns the public user and starts a session', async () => {
+    const { api } = createTestApp()
     const res = await api.post('/api/auth/register').send(asha).expect(201)
 
-    expect(res.body.user).toEqual({ id: expect.any(String), name: 'Asha Rao', email: 'asha@example.com', role: 'user' })
-    expect(tokens.verify(res.body.token)?.userId).toBe(res.body.user.id)
+    expect(res.body).toEqual({ user: { id: expect.any(String), name: 'Asha Rao', email: 'asha@example.com', role: 'user' } })
+    const me = await api.get('/api/auth/me').set('Cookie', cookiePairFrom(res)).expect(200)
+    expect(me.body.user.id).toBe(res.body.user.id)
   })
 
   it.each([
@@ -48,7 +49,7 @@ describe('POST /api/auth/login', () => {
     const { api, ashaId } = await createTestAppWithAsha()
     const res = await api.post('/api/auth/login').send({ email: asha.email, password: asha.password, rememberMe: true }).expect(200)
     expect(res.body.user.id).toBe(ashaId)
-    expect(res.body.token).toEqual(expect.any(String))
+    expect(cookiePairFrom(res)).toMatch(/^encore_session=.+/)
   })
 
   it('returns 401 with whether a human check is now needed', async () => {
@@ -80,11 +81,10 @@ describe('POST /api/auth/google', () => {
 
     const res = await api.post('/api/auth/google').send({ code: 'popup-code', rememberMe: true }).expect(200)
     expect(res.body).toEqual({
-      token: expect.any(String),
       user: { id: expect.any(String), name: 'Asha Rao', email: 'asha@example.com', role: 'user' },
       isNewAccount: true,
     })
-    expect(tokens.verify(res.body.token)?.userId).toBe(res.body.user.id)
+    expect(tokens.verify(cookiePairFrom(res).split('=')[1])?.userId).toBe(res.body.user.id)
   })
 
   it('rejects a request without a code', async () => {
@@ -114,7 +114,8 @@ describe('magic links', () => {
     const token = emails.outbox[0].text.match(/token=([\w-]+)/)?.[1]
 
     const res = await api.post('/api/auth/magic-link/verify').send({ token }).expect(200)
-    expect(res.body.user.id).toBe(ashaId)
+    expect(res.body).toEqual({ user: expect.objectContaining({ id: ashaId }) })
+    expect(cookiePairFrom(res)).toMatch(/^encore_session=.+/)
     const again = await api.post('/api/auth/magic-link/verify').send({ token }).expect(400)
     expect(again.body.error.code).toBe('INVALID_OR_EXPIRED_TOKEN')
   })
@@ -134,25 +135,5 @@ describe('password reset', () => {
     const { api } = createTestApp()
     const res = await api.post('/api/auth/reset-password').send({ token: 'anything', password: 'short' }).expect(400)
     expect(res.body.error.fields).toHaveProperty('password')
-  })
-})
-
-describe('GET /api/auth/me', () => {
-  it('returns the logged-in user', async () => {
-    const { api, ashaToken, ashaId } = await createTestAppWithAsha()
-    const res = await api.get('/api/auth/me').set('Authorization', `Bearer ${ashaToken}`).expect(200)
-    expect(res.body.user).toEqual({ id: ashaId, name: 'Asha Rao', email: asha.email, role: 'user' })
-  })
-
-  it.each([
-    ['no token', undefined],
-    ['a malformed header', 'Token abc'],
-    ['an invalid token', 'Bearer not-a-real-token'],
-  ])('returns 401 with %s', async (_case, header) => {
-    const { api } = await createTestAppWithAsha()
-    const req = api.get('/api/auth/me')
-    if (header) req.set('Authorization', header)
-    const res = await req.expect(401)
-    expect(res.body.error.code).toBe('UNAUTHORIZED')
   })
 })

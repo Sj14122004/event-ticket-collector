@@ -38,6 +38,7 @@ describe('loadConfig', () => {
       rateLimits: { windowMs: 30000, authRequests: 10, apiRequests: 300 },
       turnstileSecretKey: undefined,
       google: { clientId: 'client-id.apps.googleusercontent.com', clientSecret: 'google-secret' },
+      sessionCookie: { secure: false },
     })
   })
 
@@ -71,6 +72,11 @@ describe('loadConfig', () => {
   it('treats a blank TURNSTILE_SECRET_KEY as not set (the placeholder human check)', () => {
     expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: '' }).turnstileSecretKey).toBeUndefined()
     expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: ' turnstile-secret ' }).turnstileSecretKey).toBe('turnstile-secret')
+  })
+
+  it('marks the session cookie Secure in production, where the site runs on HTTPS', () => {
+    const production = loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: 'key', RP_ID: 'encore.example', RP_ORIGIN: 'https://encore.example' })
+    expect(production.sessionCookie).toEqual({ secure: true })
   })
 
   it('refuses to run in production with the placeholder human check', () => {
