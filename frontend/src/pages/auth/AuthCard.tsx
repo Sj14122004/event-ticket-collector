@@ -27,6 +27,7 @@ const STEP_ORDER: Record<Step, number> = {
 }
 
 const REDIRECT_DELAY_MS = 1600
+const AFTER_SIGN_IN_PATH = '/dashboard'
 
 const providerSignIn: Record<SocialProvider, () => Promise<AuthUser>> = {
   google: continueWithGoogle,
@@ -48,7 +49,7 @@ interface AuthCardProps {
 }
 
 /**
- * Identifier-first auth flow: email → (password | create account) → success → redirect to "/".
+ * Identifier-first auth flow: email → (password | create account) → success → redirect to "/dashboard".
  * The Log in / Sign up toggle picks which second step is shown, and flips automatically
  * once the email check finds an existing or new account.
  */
@@ -63,7 +64,7 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
 
   useEffect(() => {
     if (step !== 'success') return
-    const timer = setTimeout(() => navigate('/'), REDIRECT_DELAY_MS)
+    const timer = setTimeout(() => navigate(AFTER_SIGN_IN_PATH), REDIRECT_DELAY_MS)
     return () => clearTimeout(timer)
   }, [step, navigate])
 
@@ -75,7 +76,7 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
   function handleSignedIn(user: AuthUser, isNewAccount: boolean) {
     setSuccessMessage({
       title: isNewAccount ? `Welcome to Encore, ${firstName(user.name)}` : `Welcome back, ${firstName(user.name)}`,
-      body: isNewAccount ? 'Your account is ready. Taking you to the home page…' : 'You’re logged in. Taking you to the home page…',
+      body: isNewAccount ? 'Your account is ready. Taking you to your dashboard…' : 'You’re logged in. Taking you to your dashboard…',
     })
     goTo('success')
   }
