@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Pass } from '../../../data/dashboardData'
 import { formatTimeLeft, useCountdown } from '../useCountdown'
-import { BookmarkIcon, ChartIcon, CompassIcon, GearIcon, GiftIcon, HomeIcon, TicketIcon, UsersIcon } from './Icons'
+import { BookmarkIcon, ChartIcon, CompassIcon, GearIcon, GiftIcon, HomeIcon, StarIcon, TicketIcon, UsersIcon } from './Icons'
 import { PassQrCode } from './TicketCodes'
 
 type Item = { label: string; icon: ReactNode; to?: string; href?: string }
@@ -13,6 +13,7 @@ const items: Item[] = [
   { label: 'Tickets', icon: <TicketIcon />, href: '#passes' },
   { label: 'Saved', icon: <BookmarkIcon /> },
   { label: 'Win & perks', icon: <GiftIcon />, href: '#perks' },
+  { label: 'Rewards', icon: <StarIcon />, href: '#rewards' },
   { label: 'Squad booking', icon: <UsersIcon />, href: '#squad' },
   { label: 'Analytics', icon: <ChartIcon /> },
   { label: 'Settings', icon: <GearIcon />, to: '/account' },
