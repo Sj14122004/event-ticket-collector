@@ -153,10 +153,17 @@ describe('EventService on PostgreSQL', () => {
   })
 
   describe('venues', () => {
-    it('lists the cities that have venues', async () => {
+    it('lists only the cities that have an upcoming event, with their centres', async () => {
+      await events.create(people.priya, eventInput(mumbai))
+      await db.pool.query(
+        `INSERT INTO events (code, name, category, venue_id, starts_at, price, seats_total, seats_available)
+         VALUES ('OLD-SHOW', 'Old Show', 'concert', $1, now() - interval '1 day', 500, 10, 10)`,
+        [delhi],
+      )
+
       const cities = await events.cities()
-      expect(cities.map((city) => city.name)).toEqual(expect.arrayContaining(['Mumbai', 'Delhi', 'Bengaluru', 'Pune']))
-      expect(cities[0]).toEqual({ name: expect.any(String), latitude: expect.any(Number), longitude: expect.any(Number) })
+
+      expect(cities).toEqual([{ name: 'Mumbai', latitude: expect.any(Number), longitude: expect.any(Number) }])
     })
 
     it('finds the venues nearest a point, closest first, with the distance', async () => {

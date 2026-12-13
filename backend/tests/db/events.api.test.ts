@@ -177,9 +177,10 @@ describe('events API', () => {
   })
 
   describe('venues and cities', () => {
-    it('lists cities with their centres', async () => {
+    it('lists only the cities with upcoming events, with their centres', async () => {
+      await addEvent(priya)
       const res = await api.get('/api/cities').set('Cookie', ravi).expect(200)
-      expect(res.body.cities.map((c: { name: string }) => c.name)).toEqual(expect.arrayContaining(['Mumbai', 'Delhi', 'Bengaluru', 'Pune']))
+      expect(res.body.cities).toEqual([{ name: 'Mumbai', latitude: expect.any(Number), longitude: expect.any(Number) }])
     })
 
     it('lists venues in a city', async () => {
