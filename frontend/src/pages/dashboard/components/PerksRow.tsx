@@ -47,11 +47,11 @@ function PerkCards({ perks, onChange, onNotify, onBrowseDeals }: PerkCardsProps)
 
   return (
     <section id="perks" aria-labelledby="perks-heading" className="scroll-mt-20">
-      <h2 id="perks-heading" className="text-xl font-bold text-white">Perks, contests and discounts</h2>
+      <h2 id="perks-heading" className="text-xl font-bold text-ink">Perks, contests and discounts</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <article className="flex flex-col rounded-2xl border border-signal/40 bg-gradient-to-br from-signal/15 via-surface to-surface p-5">
           <p className="text-sm font-semibold text-signal">Weekly lucky draw</p>
-          <h3 className="mt-3 text-xl font-bold leading-snug text-white">Win 2 VIP passes to Neon Tides Live</h3>
+          <h3 className="mt-3 text-xl font-bold leading-snug text-ink">Win 2 VIP passes to Neon Tides Live</h3>
           <p className="mt-3 text-sm text-mute">Draw closes in</p>
           <p className="mt-1 flex gap-1.5 font-semibold tabular-nums text-ink" aria-label={`${left.days} days ${left.hours} hours ${left.minutes} minutes`}>
             {left.days > 0 && <span className="rounded bg-stage px-1.5 py-0.5">{left.days}d</span>}
@@ -75,7 +75,7 @@ function PerkCards({ perks, onChange, onNotify, onBrowseDeals }: PerkCardsProps)
           <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/80 to-signal/20" aria-hidden="true" />
           <div className="relative flex flex-1 flex-col">
             <p className="text-sm font-semibold text-signal">Meet & greet, golden ticket</p>
-            <h3 className="mt-3 text-xl font-bold leading-snug text-white">Meet Neon Tides backstage</h3>
+            <h3 className="mt-3 text-xl font-bold leading-snug text-ink">Meet Neon Tides backstage</h3>
             <p className="mt-2 text-sm text-zinc-300">One entry a week. Winners are picked when the draw closes.</p>
             <div className="mt-auto pt-5">
               <PillButton tone="red" disabled={raffleEntered} onClick={() => enter('raffle', 'You’re in the photo-op raffle.')}>
@@ -90,7 +90,7 @@ function PerkCards({ perks, onChange, onNotify, onBrowseDeals }: PerkCardsProps)
             <p className="text-sm font-semibold text-signal">Flash offer</p>
             <p className="text-xs font-semibold text-signal">Ends Sunday</p>
           </div>
-          <h3 className="mt-3 text-xl font-bold leading-snug text-white">{perks.offer.percentOff}% off any booking this week</h3>
+          <h3 className="mt-3 text-xl font-bold leading-snug text-ink">{perks.offer.percentOff}% off any booking this week</h3>
           <button
             type="button"
             onClick={copyCode}
