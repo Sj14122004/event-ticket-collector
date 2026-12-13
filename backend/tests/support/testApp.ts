@@ -1,5 +1,6 @@
 import request from 'supertest'
 import { createApp, type RateLimitSettings } from '../../src/app'
+import type { AssistantService } from '../../src/modules/assistant/assistantService'
 import { SESSION_COOKIE } from '../../src/modules/auth/sessionCookie'
 import { asha, createAuthHarness } from './authServiceHarness'
 
@@ -8,6 +9,7 @@ interface TestAppOptions {
   checkDatabase?: () => Promise<boolean>
   /** Mark the session cookie Secure, as on HTTPS. */
   secureCookies?: boolean
+  assistantService?: AssistantService
 }
 
 type ResponseWithHeaders = { headers: Record<string, unknown> }
@@ -36,6 +38,7 @@ export function createTestApp(options: TestAppOptions = {}) {
     rateLimits: options.rateLimits ?? { windowMs: 60_000, authRequests: 1000, apiRequests: 1000 },
     checkDatabase: options.checkDatabase ?? (async () => true),
     sessionCookie: { secure: options.secureCookies ?? false },
+    assistantService: options.assistantService,
   })
   return { ...harness, app, api: request(app) }
 }
