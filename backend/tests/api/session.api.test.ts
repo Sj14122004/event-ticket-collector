@@ -64,6 +64,23 @@ describe('GET /api/auth/me', () => {
   })
 })
 
+describe('GET /api/auth/session', () => {
+  it('returns the user the session cookie belongs to', async () => {
+    const { api, ashaCookie, ashaId } = await createTestAppWithAsha()
+    const res = await api.get('/api/auth/session').set('Cookie', ashaCookie).expect(200)
+    expect(res.body).toEqual({ user: { id: ashaId, name: 'Asha Rao', email: asha.email, role: 'user' } })
+  })
+
+  it.each([
+    ['no cookie', {}],
+    ['a forged cookie', { Cookie: 'encore_session=not-a-real-token' }],
+  ])('answers 200 with no user for %s, so a logged-out visit is not an error', async (_case, headers: Record<string, string>) => {
+    const { api } = await createTestAppWithAsha()
+    const res = await api.get('/api/auth/session').set(headers).expect(200)
+    expect(res.body).toEqual({ user: null })
+  })
+})
+
 describe('cross-site protection', () => {
   it('refuses a write that comes from another website', async () => {
     const { api } = await createTestAppWithAsha()
