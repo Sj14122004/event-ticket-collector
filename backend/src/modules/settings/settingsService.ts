@@ -58,10 +58,9 @@ export class SettingsService {
     return this.get(userId)
   }
 
-  /** A city by name, or the city nearest the given point. */
+  /** A city by name, or the city nearest the given point among those with upcoming events (any city if none has one). */
   async updateLocation(userId: string, place: { city: string } | { latitude: number; longitude: number }): Promise<Settings> {
-    const cities = await this.deps.venues.cities()
-    const city = 'city' in place ? this.matchCity(cities, place.city) : this.nearestCity(cities, place)
+    const city = 'city' in place ? this.matchCity(await this.deps.venues.cities(), place.city) : await this.nearestCityWithEvents(place)
     await this.deps.pool.query('UPDATE users SET city = $2, updated_at = now() WHERE id = $1', [userId, city.name])
     return this.get(userId)
   }
@@ -92,6 +91,11 @@ export class SettingsService {
     const city = cities.find((candidate) => candidate.name.toLowerCase() === name.trim().toLowerCase())
     if (!city) throw new ValidationError({ city: `Choose one of: ${cities.map((c) => c.name).join(', ')}.` })
     return city
+  }
+
+  private async nearestCityWithEvents(point: { latitude: number; longitude: number }): Promise<City> {
+    const withEvents = await this.deps.venues.cities({ withUpcomingEvents: true })
+    return this.nearestCity(withEvents.length > 0 ? withEvents : await this.deps.venues.cities(), point)
   }
 
   private nearestCity(cities: City[], point: { latitude: number; longitude: number }): City {

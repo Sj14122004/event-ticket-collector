@@ -158,8 +158,9 @@ export class EventService {
     return (await this.deps.events.listSaved(viewer.id)).map((event) => this.toView(event, viewer))
   }
 
+  /** Cities with at least one upcoming event, for the location picker. */
   cities(): Promise<City[]> {
-    return this.deps.venues.cities()
+    return this.deps.venues.cities({ withUpcomingEvents: true })
   }
 
   venues(city?: string): Promise<Venue[]> {

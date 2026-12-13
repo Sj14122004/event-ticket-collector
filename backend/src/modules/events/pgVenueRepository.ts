@@ -31,9 +31,12 @@ export class PgVenueRepository implements VenueRepository {
     return rows
   }
 
-  async cities(): Promise<City[]> {
+  async cities(options: { withUpcomingEvents?: boolean } = {}): Promise<City[]> {
+    const onlyWithEvents = options.withUpcomingEvents
+      ? 'WHERE EXISTS (SELECT 1 FROM events e JOIN venues ev ON ev.id = e.venue_id WHERE ev.city = venues.city AND e.starts_at > now())'
+      : ''
     const { rows } = await this.pool.query<City>(
-      'SELECT city AS name, avg(latitude) AS latitude, avg(longitude) AS longitude FROM venues GROUP BY city ORDER BY city',
+      `SELECT city AS name, avg(latitude) AS latitude, avg(longitude) AS longitude FROM venues ${onlyWithEvents} GROUP BY city ORDER BY city`,
     )
     return rows.map((row) => ({ name: row.name, latitude: Number(row.latitude), longitude: Number(row.longitude) }))
   }

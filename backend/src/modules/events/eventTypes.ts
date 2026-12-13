@@ -94,6 +94,7 @@ export interface EventRepository {
 export interface VenueRepository {
   find(id: string): Promise<Venue | null>
   list(city?: string): Promise<Venue[]>
-  cities(): Promise<City[]>
+  /** Every city with a venue, or with `withUpcomingEvents` only those where an event is still to come. */
+  cities(options?: { withUpcomingEvents?: boolean }): Promise<City[]>
   nearest(point: { latitude: number; longitude: number }, limit: number): Promise<NearbyVenue[]>
 }
