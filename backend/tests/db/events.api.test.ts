@@ -88,12 +88,12 @@ describe('events API', () => {
         .set('Cookie', priya)
         .send(newEvent({ name: '', category: 'party', seats: 0, price: -5, venueId: 'nope', startsAt: 'tomorrow' }))
         .expect(400)
-      expect(Object.keys(res.body.error.details.fields).sort()).toEqual(['category', 'name', 'price', 'seats', 'startsAt', 'venueId'])
+      expect(Object.keys(res.body.error.fields).sort()).toEqual(['category', 'name', 'price', 'seats', 'startsAt', 'venueId'])
     })
 
     it('refuses image links that are not https or our own pictures', async () => {
       const res = await api.post('/api/events').set('Cookie', priya).send(newEvent({ imageUrl: 'javascript:alert(1)' })).expect(400)
-      expect(res.body.error.details.fields).toHaveProperty('imageUrl')
+      expect(res.body.error.fields).toHaveProperty('imageUrl')
       await api.post('/api/events').set('Cookie', priya).send(newEvent({ code: 'PIC-1', imageUrl: 'https://cdn.example.com/a.jpg' })).expect(201)
     })
 
@@ -125,7 +125,7 @@ describe('events API', () => {
 
     it('rejects bad search filters', async () => {
       const res = await api.get('/api/events/search?minPrice=cheap&category=party').set('Cookie', ravi).expect(400)
-      expect(Object.keys(res.body.error.details.fields).sort()).toEqual(['category', 'minPrice'])
+      expect(Object.keys(res.body.error.fields).sort()).toEqual(['category', 'minPrice'])
     })
 
     it('answers 404 for an unknown event', async () => {

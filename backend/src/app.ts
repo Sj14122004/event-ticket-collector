@@ -10,6 +10,8 @@ import { buildPasskeyRouter } from './modules/auth/passkeyRoutes'
 import type { PasskeyService } from './modules/auth/passkeyService'
 import type { SessionCookieSettings } from './modules/auth/sessionCookie'
 import type { TokenService } from './modules/auth/tokenService'
+import { buildEventRouter } from './modules/events/eventRoutes'
+import type { EventService } from './modules/events/eventService'
 import { TooManyRequestsError } from './shared/errors'
 import { errorHandler, notFoundHandler } from './shared/http/errorHandler'
 import { rejectCrossSiteWrites } from './shared/http/rejectCrossSiteWrites'
@@ -20,11 +22,15 @@ export interface RateLimitSettings {
   authRequests: number
   /** Per client, per window, for the whole API. */
   apiRequests: number
+  /** Per client, per window, for routes that change data (add an event, book, ...). Defaults to apiRequests. */
+  writeRequests?: number
 }
 
 export interface AppDependencies {
   authService: AuthService
   passkeyService: PasskeyService
+  /** Events, venues and cities. Left out by tests that only exercise sign-in. */
+  eventService?: EventService
   tokens: TokenService
   /** The frontend's origin(s): allowed to call the API with the session cookie. */
   corsOrigin: string | string[]
@@ -77,6 +83,11 @@ export function createApp(deps: AppDependencies) {
     '/api/auth',
     buildAuthRouter({ authService: deps.authService, tokens: deps.tokens, credentialLimiter, sessionCookie: deps.sessionCookie }),
   )
+
+  if (deps.eventService) {
+    const writeLimiter = limiter(windowMs, deps.rateLimits.writeRequests ?? apiRequests)
+    app.use('/api', buildEventRouter({ eventService: deps.eventService, tokens: deps.tokens, writeLimiter }))
+  }
 
   app.use(notFoundHandler)
   app.use(errorHandler)

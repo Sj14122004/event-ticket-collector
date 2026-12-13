@@ -15,6 +15,9 @@ import { PgPasskeyRepository } from './modules/auth/postgres/pgPasskeyRepository
 import { PgUserRepository } from './modules/auth/postgres/pgUserRepository'
 import { PgWebAuthnChallengeRepository } from './modules/auth/postgres/pgWebAuthnChallengeRepository'
 import { JwtTokenService } from './modules/auth/tokenService'
+import { EventService } from './modules/events/eventService'
+import { PgEventRepository } from './modules/events/pgEventRepository'
+import { PgVenueRepository } from './modules/events/pgVenueRepository'
 
 export interface ApplicationDependencies {
   config: Config
@@ -59,9 +62,12 @@ export function buildApplication({ config, pool, emails }: ApplicationDependenci
     relyingParty: config.relyingParty,
   })
 
+  const eventService = new EventService({ events: new PgEventRepository(pool), venues: new PgVenueRepository(pool) })
+
   return createApp({
     authService,
     passkeyService,
+    eventService,
     tokens,
     corsOrigin: config.corsOrigins,
     rateLimits: config.rateLimits,
