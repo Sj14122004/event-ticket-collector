@@ -121,7 +121,10 @@ export function EventOrbit({ events, selectedId, onHover, onSelect }: EventOrbit
 
     /** Fits the ring to the screen so every card, at its own size, stays fully visible. */
     const measure = () => {
-      const { width, height } = stage.getBoundingClientRect()
+      // A hidden or not-yet-laid-out stage measures 0×0; dividing by that size gave NaN positions.
+      const box = stage.getBoundingClientRect()
+      const width = Math.max(box.width, 2 * SCREEN_EDGE_GAP + 1)
+      const height = Math.max(box.height, 2 * SCREEN_EDGE_GAP + 1)
       centreX = width / 2
       centreY = height / 2
 
@@ -133,7 +136,7 @@ export function EventOrbit({ events, selectedId, onHover, onSelect }: EventOrbit
       for (const card of cardRefs.current) {
         if (card) card.style.width = `${cardWidth}px`
       }
-      cardHeight = cardRefs.current[0]?.offsetHeight ?? cardWidth * 0.8
+      cardHeight = cardRefs.current[0]?.offsetHeight || cardWidth * 0.8
 
       // First guess: the left and right ends are at mid-depth; the bottom is nearest and largest.
       const roomX = width / 2 - SCREEN_EDGE_GAP
