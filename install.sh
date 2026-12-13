@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Encore one-line installer for macOS and Linux:
-#   curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Sj14122004/event-ticket-collector/main/install.sh | bash
 # Installs Docker if it's missing, downloads Encore (unless run inside a copy of it), starts it
 # with Docker Compose and opens it in the browser.
 set -euo pipefail
-REPO="${ENCORE_REPO:-OWNER/REPO}"   # set when published
+REPO="${ENCORE_REPO:-Sj14122004/event-ticket-collector}"
 BRANCH="${ENCORE_BRANCH:-main}"
 DIR="${ENCORE_DIR:-$HOME/encore}"
 PORT="${ENCORE_PORT:-8080}"
@@ -48,7 +48,6 @@ say "Docker $($DOCKER version --format '{{.Server.Version}}') is running."
 if [ -f docker-compose.yml ]; then
   DIR="$(pwd)"
 elif [ ! -f "$DIR/docker-compose.yml" ]; then
-  [ "$REPO" = "OWNER/REPO" ] && fail "Set ENCORE_REPO=owner/repo, or run this inside a copy of Encore."
   say "Downloading Encore to $DIR..."
   mkdir -p "$DIR"
   curl -fsSL "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" | tar -xz -C "$DIR" --strip-components=1

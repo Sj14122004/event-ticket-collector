@@ -1,9 +1,9 @@
 # Encore one-line installer for Windows (PowerShell):
-#   irm https://raw.githubusercontent.com/OWNER/REPO/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Sj14122004/event-ticket-collector/main/install.ps1 | iex
 # Installs Docker Desktop if it's missing, downloads Encore (unless run inside a copy of it),
 # starts it with Docker Compose and opens it in the browser.
 $ErrorActionPreference = 'Stop'
-$Repo   = if ($env:ENCORE_REPO) { $env:ENCORE_REPO } else { 'OWNER/REPO' }   # set when published
+$Repo   = if ($env:ENCORE_REPO) { $env:ENCORE_REPO } else { 'Sj14122004/event-ticket-collector' }
 $Branch = if ($env:ENCORE_BRANCH) { $env:ENCORE_BRANCH } else { 'main' }
 $Dir    = if ($env:ENCORE_DIR) { $env:ENCORE_DIR } else { Join-Path $HOME 'encore' }
 $Port   = if ($env:ENCORE_PORT) { $env:ENCORE_PORT } else { '8080' }
@@ -45,7 +45,6 @@ Say "Docker $(docker version --format '{{.Server.Version}}') is running."
 if (Test-Path (Join-Path (Get-Location) 'docker-compose.yml')) {
   $Dir = (Get-Location).Path
 } elseif (-not (Test-Path (Join-Path $Dir 'docker-compose.yml'))) {
-  if ($Repo -eq 'OWNER/REPO') { throw 'Set $env:ENCORE_REPO to the GitHub "owner/repo", or run this inside a copy of Encore.' }
   Say "Downloading Encore to $Dir..."
   $zip = Join-Path $env:TEMP 'encore.zip'
   $unpacked = Join-Path $env:TEMP 'encore-src'
