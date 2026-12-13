@@ -53,6 +53,17 @@ export interface LoginInput {
 /** Emails are compared and stored trimmed and lower-case. */
 export const normaliseEmail = (email: string) => email.trim().toLowerCase()
 
+interface OneTimeLinkEmail {
+  purpose: OneTimeTokenPurpose
+  lifetimeMinutes: number
+  /** Frontend page that handles the link. */
+  path: string
+  subject: string
+  /** Completes "Use this link to …". */
+  action: string
+  ignoreNote: string
+}
+
 /** One-time tokens are stored as SHA-256 hashes: a leaked database row cannot be used as a link. */
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
@@ -106,21 +117,13 @@ export class AuthService {
 
   /** Emails a one-time sign-in link. Unknown emails get nothing, and the caller cannot tell. */
   async requestMagicLink(email: string): Promise<void> {
-    const user = await this.deps.users.findByEmail(normaliseEmail(email))
-    if (!user) return
-
-    const token = await this.createOneTimeToken(user.id, 'magic_link', MAGIC_LINK_LIFETIME_MINUTES)
-    await this.deps.emails.send({
-      to: user.email,
+    await this.emailOneTimeLink(email, {
+      purpose: 'magic_link',
+      lifetimeMinutes: MAGIC_LINK_LIFETIME_MINUTES,
+      path: '/magic-link',
       subject: 'Your Encore sign-in link',
-      text: [
-        `Hi ${firstName(user.name)},`,
-        '',
-        `Use this link to log in to Encore. It works once and expires in ${MAGIC_LINK_LIFETIME_MINUTES} minutes:`,
-        `${this.deps.appUrl}/magic-link?token=${token}`,
-        '',
-        'If you did not ask for this, you can ignore this email.',
-      ].join('\n'),
+      action: 'log in to Encore',
+      ignoreNote: 'If you did not ask for this, you can ignore this email.',
     })
   }
 
@@ -131,21 +134,13 @@ export class AuthService {
 
   /** Emails a one-time password reset link. Unknown emails get nothing, and the caller cannot tell. */
   async requestPasswordReset(email: string): Promise<void> {
-    const user = await this.deps.users.findByEmail(normaliseEmail(email))
-    if (!user) return
-
-    const token = await this.createOneTimeToken(user.id, 'password_reset', PASSWORD_RESET_LIFETIME_MINUTES)
-    await this.deps.emails.send({
-      to: user.email,
+    await this.emailOneTimeLink(email, {
+      purpose: 'password_reset',
+      lifetimeMinutes: PASSWORD_RESET_LIFETIME_MINUTES,
+      path: '/reset-password',
       subject: 'Reset your Encore password',
-      text: [
-        `Hi ${firstName(user.name)},`,
-        '',
-        `Use this link to choose a new password. It works once and expires in ${PASSWORD_RESET_LIFETIME_MINUTES} minutes:`,
-        `${this.deps.appUrl}/reset-password?token=${token}`,
-        '',
-        'If you did not ask for this, your password has not changed and you can ignore this email.',
-      ].join('\n'),
+      action: 'choose a new password',
+      ignoreNote: 'If you did not ask for this, your password has not changed and you can ignore this email.',
     })
   }
 
@@ -161,11 +156,27 @@ export class AuthService {
     return toPublicUser(user)
   }
 
-  private async createOneTimeToken(userId: string, purpose: OneTimeTokenPurpose, lifetimeMinutes: number) {
+  /** Creates a single-use token for a registered email and emails it as a link. */
+  private async emailOneTimeLink(email: string, link: OneTimeLinkEmail): Promise<void> {
+    const user = await this.deps.users.findByEmail(normaliseEmail(email))
+    if (!user) return
+
     const token = randomBytes(32).toString('base64url')
-    const expiresAt = new Date(this.now().getTime() + lifetimeMinutes * 60_000)
-    await this.deps.oneTimeTokens.create({ userId, purpose, tokenHash: hashToken(token), expiresAt })
-    return token
+    const expiresAt = new Date(this.now().getTime() + link.lifetimeMinutes * 60_000)
+    await this.deps.oneTimeTokens.create({ userId: user.id, purpose: link.purpose, tokenHash: hashToken(token), expiresAt })
+
+    await this.deps.emails.send({
+      to: user.email,
+      subject: link.subject,
+      text: [
+        `Hi ${firstName(user.name)},`,
+        '',
+        `Use this link to ${link.action}. It works once and expires in ${link.lifetimeMinutes} minutes:`,
+        `${this.deps.appUrl}${link.path}?token=${token}`,
+        '',
+        link.ignoreNote,
+      ].join('\n'),
+    })
   }
 
   private async userForOneTimeToken(token: string, purpose: OneTimeTokenPurpose): Promise<User> {
