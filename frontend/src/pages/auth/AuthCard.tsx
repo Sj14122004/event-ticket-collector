@@ -23,7 +23,7 @@ const STEP_ORDER: Record<Step, number> = {
 }
 
 const REDIRECT_DELAY_MS = 1600
-const AFTER_SIGN_IN_PATH = '/dashboard'
+const AFTER_SIGN_IN_PATH = '/dashboard/discover'
 
 const subtitles: Record<AuthMode, Partial<Record<Step, string>>> = {
   login: { email: 'Log in with your email or a saved account.', details: 'Enter your password to log in.' },
@@ -39,7 +39,7 @@ interface AuthCardProps {
 }
 
 /**
- * Identifier-first auth flow: email → (password | create account) → success → redirect to "/dashboard".
+ * Identifier-first auth flow: email → (password | create account) → success → redirect to "/dashboard/discover".
  * The Log in / Sign up toggle picks which second step is shown, and flips automatically
  * once the email check finds an existing or new account.
  */

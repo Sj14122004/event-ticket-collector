@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, useNavigate, useParams } from 'react-router'
 import { useCurrentUser } from '../../components/currentUser'
 import { getRewards, getSettings, listMyBookings, type Theme } from '../../services/api'
-import { EmptyHero, Hero } from './components/Hero'
 import { PassDialog } from './components/PassDialog'
 import { ChatAssistant } from './components/ChatAssistant'
 import { PerksRow } from './components/PerksRow'
@@ -20,7 +19,6 @@ import { TicketsSection } from './sections/TicketsSection'
 import { dashboardPath, isSectionId, navItems, type SectionId } from './sections'
 import { useLoad } from './useLoad'
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0]
 const NOTICE_MS = 3500
 
 /** "dark" or "light": "system" follows the device. */
@@ -81,7 +79,8 @@ export default function DashboardPage() {
     return () => clearTimeout(timer)
   }, [notice])
 
-  if (!isSectionId(section)) return <Navigate to="/dashboard" replace />
+  // /dashboard, and any unknown section, opens Discover.
+  if (!isSectionId(section)) return <Navigate to={dashboardPath('discover')} replace />
 
   const passes = upcomingPasses(bookings.data)
   const next = passes[0]
@@ -95,17 +94,6 @@ export default function DashboardPage() {
 
   function renderSection(id: SectionId) {
     switch (id) {
-      case '':
-        return (
-          <>
-            <h1 className="mb-4 text-lg font-semibold text-zinc-300">Welcome back, {firstName(user.name)}</h1>
-            {next ? (
-              <Hero firstName={firstName(user.name)} pass={next} onOpenPass={() => setOpenPass(next)} onNotify={setNotice} />
-            ) : bookings.data ? (
-              <EmptyHero firstName={firstName(user.name)} onDiscover={discover} />
-            ) : null}
-          </>
-        )
       case 'discover':
         return <DiscoverSection search={search} onClearSearch={() => setSearch('')} />
       case 'tickets':
@@ -160,7 +148,7 @@ export default function DashboardPage() {
           <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
             <div className={`grid gap-8 ${wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_300px]'}`}>
               <div key={section} className="step-in-forward min-w-0">
-                {section !== '' && <h1 className="sr-only">{navItems.find((item) => item.to === dashboardPath(section))?.label}</h1>}
+                <h1 className="sr-only">{navItems.find((item) => item.to === dashboardPath(section))?.label}</h1>
                 {renderSection(section)}
               </div>
               {!wide && <RightRail pass={next} onOpenPass={() => next && setOpenPass(next)} hide={section} />}

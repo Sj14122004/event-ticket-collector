@@ -7,7 +7,7 @@ import DashboardPage from './pages/dashboard/DashboardPage'
 import AccountPage from './pages/account/AccountPage'
 
 /**
- * Top-level routes. "/" is the home page; successful login or sign-up redirects to "/dashboard",
+ * Top-level routes. "/" is the home page; successful login or sign-up redirects to "/dashboard/discover",
  * which only logged-in visitors can open (with its pages at "/dashboard/<section>"), as is "/account" (account settings and passkeys).
  */
 function App() {
