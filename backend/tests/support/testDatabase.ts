@@ -24,7 +24,7 @@ export async function createTestDatabase() {
 
   return {
     pool,
-    reset: () => pool.query('TRUNCATE users, login_failures, one_time_tokens CASCADE'),
+    reset: () => pool.query('TRUNCATE users, login_failures, one_time_tokens, passkeys, webauthn_challenges CASCADE'),
     close: () => pool.end(),
   }
 }

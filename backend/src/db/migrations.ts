@@ -57,4 +57,36 @@ export const migrations: Migration[] = [
       CREATE UNIQUE INDEX users_google_id_key ON users (google_id);
     `,
   },
+  {
+    name: '005_create_passkeys',
+    sql: `
+      -- WebAuthn credentials. A user can save several (laptop, phone, security key).
+      CREATE TABLE passkeys (
+        id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id       uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        credential_id text NOT NULL,
+        public_key    bytea NOT NULL,
+        counter       bigint NOT NULL DEFAULT 0 CHECK (counter >= 0),
+        transports    text[] NOT NULL DEFAULT '{}',
+        device_type   text NOT NULL CHECK (device_type IN ('singleDevice', 'multiDevice')),
+        backed_up     boolean NOT NULL,
+        name          text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        last_used_at  timestamptz
+      );
+      CREATE UNIQUE INDEX passkeys_credential_id_key ON passkeys (credential_id);
+      CREATE INDEX passkeys_user_id_idx ON passkeys (user_id);
+
+      -- Challenges handed to the browser, each usable once and only for a few minutes.
+      CREATE TABLE webauthn_challenges (
+        id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        challenge  text NOT NULL,
+        ceremony   text NOT NULL CHECK (ceremony IN ('registration', 'authentication')),
+        user_id    uuid REFERENCES users (id) ON DELETE CASCADE,
+        expires_at timestamptz NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX webauthn_challenges_expires_at_idx ON webauthn_challenges (expires_at);
+    `,
+  },
 ]

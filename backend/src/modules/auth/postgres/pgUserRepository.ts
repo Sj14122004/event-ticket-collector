@@ -2,6 +2,7 @@ import type { Pool } from 'pg'
 import { EmailTakenError } from '../../../shared/errors'
 import type { NewUser, User, UserRepository } from '../repositories'
 import type { UserRole } from '../tokenService'
+import { isUuid, UNIQUE_VIOLATION } from './postgresHelpers'
 
 interface UserRow {
   id: string
@@ -13,8 +14,6 @@ interface UserRow {
 }
 
 const COLUMNS = 'id, name, email, password_hash, role, google_id'
-const UNIQUE_VIOLATION = '23505'
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -38,7 +37,7 @@ export class PgUserRepository implements UserRepository {
   }
 
   async findById(id: string): Promise<User | null> {
-    if (!UUID_PATTERN.test(id)) return null
+    if (!isUuid(id)) return null
     const { rows } = await this.pool.query<UserRow>(`SELECT ${COLUMNS} FROM users WHERE id = $1`, [id])
     return rows[0] ? toUser(rows[0]) : null
   }

@@ -76,6 +76,12 @@ export class CrossSiteRequestError extends AppError {
   }
 }
 
+export class PasskeyAlreadyRegisteredError extends AppError {
+  constructor() {
+    super(409, 'PASSKEY_ALREADY_REGISTERED', 'This passkey is already saved to an account.')
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor() {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')
