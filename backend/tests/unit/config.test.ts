@@ -44,6 +44,7 @@ describe('loadConfig', () => {
       turnstileSecretKey: undefined,
       google: { clientId: 'client-id.apps.googleusercontent.com', clientSecret: 'google-secret' },
       sessionCookie: { secure: false },
+      adminEmails: [],
       relyingParty: { id: 'encore.example', name: 'Encore Tickets', origins: ['https://encore.example', 'https://www.encore.example'] },
     })
   })

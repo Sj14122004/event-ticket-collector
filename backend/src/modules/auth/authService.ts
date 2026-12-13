@@ -12,6 +12,7 @@ import type {
   UserRepository,
 } from './repositories'
 import type { SessionLength, TokenService } from './tokenService'
+import { withListedAdminRole } from './adminList'
 import {
   CaptchaRequiredError,
   EmailTakenError,
@@ -37,6 +38,8 @@ export interface AuthServiceDependencies {
   google: GoogleSignIn
   /** Public URL of the frontend, used to build links in emails. */
   appUrl: string
+  /** Emails of the accounts that are admins (lower case). */
+  adminEmails?: readonly string[]
   now?: () => Date
 }
 
@@ -143,16 +146,16 @@ export class AuthService {
 
     const existing = await this.findAccountForGoogle(profile.googleId, email)
     const length: SessionLength = rememberMe ? 'month' : 'browser'
-    if (existing) return { ...this.signIn(existing, length), isNewAccount: false }
+    if (existing) return { ...(await this.signIn(existing, length)), isNewAccount: false }
 
     try {
       const created = await this.deps.users.create({ name: profile.name, email, passwordHash: null, googleId: profile.googleId })
-      return { ...this.signIn(created, length), isNewAccount: true }
+      return { ...(await this.signIn(created, length)), isNewAccount: true }
     } catch (error) {
       // Two first sign-ins at the same moment: the other one created the account, so use it.
       const createdMeanwhile = error instanceof EmailTakenError ? await this.findAccountForGoogle(profile.googleId, email) : null
       if (!createdMeanwhile) throw error
-      return { ...this.signIn(createdMeanwhile, length), isNewAccount: false }
+      return { ...(await this.signIn(createdMeanwhile, length)), isNewAccount: false }
     }
   }
 
@@ -246,7 +249,8 @@ export class AuthService {
     return this.deps.now ? this.deps.now() : new Date()
   }
 
-  private signIn(user: User, sessionLength: SessionLength): AuthResult {
+  private async signIn(account: User, sessionLength: SessionLength): Promise<AuthResult> {
+    const user = await withListedAdminRole(account, this.deps.adminEmails ?? [], this.deps.users)
     return { token: this.deps.tokens.issue(user, { length: sessionLength }), user: toPublicUser(user), sessionLength }
   }
 }

@@ -68,6 +68,7 @@ export function buildApplication({ config, pool, emails, payments }: Application
     emails: emailSender,
     google,
     appUrl: config.appUrl,
+    adminEmails: config.adminEmails,
   })
 
   const passkeyService = new PasskeyService({
@@ -76,6 +77,7 @@ export function buildApplication({ config, pool, emails, payments }: Application
     challenges: new PgWebAuthnChallengeRepository(pool),
     tokens,
     relyingParty: config.relyingParty,
+    adminEmails: config.adminEmails,
   })
 
   const notifications = new PgNotificationRepository(pool)

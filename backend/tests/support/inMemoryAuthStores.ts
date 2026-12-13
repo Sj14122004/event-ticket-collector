@@ -45,6 +45,11 @@ export class InMemoryUserRepository implements UserRepository {
     return user
   }
 
+  async makeAdmin(userId: string) {
+    const user = this.users.get(userId)
+    if (user) user.role = 'admin'
+  }
+
   async updatePassword(userId: string, passwordHash: string) {
     const user = this.users.get(userId)
     if (user) user.passwordHash = passwordHash

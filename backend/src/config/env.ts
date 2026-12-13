@@ -67,6 +67,8 @@ const schema = z
       .optional()
       .transform((value) => value?.replace(/\s+/g, '') || undefined),
     EMAIL_FROM: optionalText,
+    /** Comma-separated emails of the accounts that are admins (may add, edit and delete events). */
+    ADMIN_EMAILS: z.string().default(''),
     /** Stripe card payments. Without a secret key, tickets are booked without payment. */
     STRIPE_SECRET_KEY: optionalText,
     STRIPE_WEBHOOK_SECRET: optionalText,
@@ -185,6 +187,8 @@ export function loadConfig(rawEnv: Record<string, string | undefined> = process.
         : undefined,
     /** Stripe Checkout, when a secret key is set. */
     stripe: e.STRIPE_SECRET_KEY ? { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET } : undefined,
+    /** Accounts with these emails become admins when they sign in. */
+    adminEmails: splitList(e.ADMIN_EMAILS).map((email) => email.toLowerCase()),
     /** The passkey relying party (see PasskeyService). */
     relyingParty: { id: e.RP_ID, name: e.RP_NAME, origins: splitList(e.RP_ORIGIN) },
   }

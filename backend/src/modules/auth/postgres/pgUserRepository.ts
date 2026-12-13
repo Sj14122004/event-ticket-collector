@@ -65,6 +65,10 @@ export class PgUserRepository implements UserRepository {
     await this.pool.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [userId, passwordHash])
   }
 
+  async makeAdmin(userId: string): Promise<void> {
+    await this.pool.query(`UPDATE users SET role = 'admin', updated_at = now() WHERE id = $1`, [userId])
+  }
+
   async linkGoogleAccount(userId: string, googleId: string): Promise<User> {
     const { rows } = await this.pool.query<UserRow>(
       `UPDATE users SET google_id = $2, password_hash = NULL, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,

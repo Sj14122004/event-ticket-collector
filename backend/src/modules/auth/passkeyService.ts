@@ -12,6 +12,7 @@ import { isoBase64URL, isoUint8Array } from '@simplewebauthn/server/helpers'
 import { type AuthResult, toPublicUser } from './authService'
 import type { Passkey, PasskeyRepository, User, UserRepository, WebAuthnChallengeRepository } from './repositories'
 import type { TokenService } from './tokenService'
+import { withListedAdminRole } from './adminList'
 import {
   NotFoundError,
   PasskeyChallengeExpiredError,
@@ -41,6 +42,8 @@ export interface PasskeyServiceDependencies {
   challenges: WebAuthnChallengeRepository
   tokens: TokenService
   relyingParty: RelyingParty
+  /** Emails of the accounts that are admins (lower case). */
+  adminEmails?: readonly string[]
   now?: () => Date
 }
 
@@ -179,7 +182,8 @@ export class PasskeyService {
 
     const { newCounter, credentialBackedUp } = verification.authenticationInfo
     await this.deps.passkeys.recordUse(passkey.id, { counter: newCounter, backedUp: credentialBackedUp, usedAt: this.now() })
-    return { token: this.deps.tokens.issue(user, { length: 'month' }), user: toPublicUser(user), sessionLength: 'month' }
+    const signedIn = await withListedAdminRole(user, this.deps.adminEmails ?? [], this.deps.users)
+    return { token: this.deps.tokens.issue(signedIn, { length: 'month' }), user: toPublicUser(signedIn), sessionLength: 'month' }
   }
 
   async list(userId: string): Promise<PasskeySummary[]> {

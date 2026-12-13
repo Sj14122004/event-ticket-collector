@@ -28,6 +28,7 @@ export interface UserRepository {
   /** Throws EmailTakenError if the email (or Google id) is already registered. */
   create(user: NewUser): Promise<User>
   updatePassword(userId: string, passwordHash: string): Promise<void>
+  makeAdmin(userId: string): Promise<void>
   /**
    * Ties an account to a Google login and removes its password: Google has just proved who owns
    * the email, and the password was set without any such proof (see AuthService.continueWithGoogle).
