@@ -67,7 +67,7 @@ function makeCode(name: string): string {
   return `${stem}-${randomBytes(2).toString('hex').toUpperCase()}`
 }
 
-/** Events and venues: browsing for everyone, adding for anyone signed in, changing for the creator or an admin. */
+/** Events and venues: browsing for everyone signed in; adding and changing events for admins only. */
 export class EventService {
   private readonly deps: EventServiceDependencies
 
@@ -89,6 +89,7 @@ export class EventService {
   }
 
   async create(actor: Actor, input: EventInput): Promise<EventView> {
+    this.requireAdmin(actor)
     await this.checkVenue(input.venueId)
     this.checkStartsInFuture(input.startsAt)
     const row = {
@@ -121,7 +122,7 @@ export class EventService {
   }
 
   async update(actor: Actor, id: string, changes: EventUpdate): Promise<EventView> {
-    await this.requireOwnEvent(actor, id)
+    await this.requireEventForAdmin(actor, id)
     if (changes.venueId) await this.checkVenue(changes.venueId)
     if (changes.startsAt) this.checkStartsInFuture(changes.startsAt)
     const row: EventChanges = {
@@ -135,13 +136,13 @@ export class EventService {
   }
 
   async addSeats(actor: Actor, id: string, seats: number): Promise<EventView> {
-    await this.requireOwnEvent(actor, id)
+    await this.requireEventForAdmin(actor, id)
     await this.deps.events.addSeats(id, seats)
     return this.get(actor, id)
   }
 
   async remove(actor: Actor, id: string): Promise<void> {
-    await this.requireOwnEvent(actor, id)
+    await this.requireEventForAdmin(actor, id)
     if (!(await this.deps.events.delete(id))) throw new EventHasBookingsError()
   }
 
@@ -188,10 +189,15 @@ export class EventService {
     return event
   }
 
-  /** The creator of an event, or an admin, may change it. */
-  private async requireOwnEvent(actor: Actor, id: string): Promise<EventRecord> {
+  /** Only admins add, edit or delete events, or add seats. */
+  private requireAdmin(actor: Actor): void {
+    if (actor.role !== 'admin') throw new ForbiddenError('Only admins can add or change events.')
+  }
+
+  /** The event, for an admin to change; NotFound first, so a missing event reads the same for everyone. */
+  private async requireEventForAdmin(actor: Actor, id: string): Promise<EventRecord> {
     const event = await this.requireEvent(id, actor)
-    if (actor.role !== 'admin' && event.createdBy !== actor.id) throw new ForbiddenError('Only the person who added this event can change it.')
+    this.requireAdmin(actor)
     return event
   }
 
