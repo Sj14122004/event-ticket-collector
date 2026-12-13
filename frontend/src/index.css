@@ -72,3 +72,22 @@
   .step-in-forward,
   .step-in-back { animation: none; }
 }
+
+/* Dashboard (after login): a night-blue venue, Encore red for actions, gold for VIP and rewards. */
+@theme {
+  --color-night: #080b16;
+  --color-panel: #111628;
+  --color-panel-raised: #171d33;
+  --color-rim: #232a45;
+  --color-gold: #f5c451;
+  --color-orchid: #b794f6;
+  --color-sky: #4cc3f5;
+}
+
+.dashboard {
+  font-family: var(--font-sans);
+}
+
+.dashboard :focus-visible {
+  outline-color: var(--color-gold);
+}
