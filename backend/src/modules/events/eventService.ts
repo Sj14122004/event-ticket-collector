@@ -141,6 +141,20 @@ export class EventService {
     if (!(await this.deps.events.delete(id))) throw new EventHasBookingsError()
   }
 
+  async save(viewer: Actor, id: string): Promise<void> {
+    await this.requireEvent(id, viewer)
+    await this.deps.events.save(id, viewer.id)
+  }
+
+  async unsave(viewer: Actor, id: string): Promise<void> {
+    await this.requireEvent(id, viewer)
+    await this.deps.events.unsave(id, viewer.id)
+  }
+
+  async listSaved(viewer: Actor): Promise<EventView[]> {
+    return (await this.deps.events.listSaved(viewer.id)).map((event) => this.toView(event, viewer))
+  }
+
   cities(): Promise<City[]> {
     return this.deps.venues.cities()
   }

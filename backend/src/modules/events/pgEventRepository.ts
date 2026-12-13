@@ -125,6 +125,22 @@ export class PgEventRepository implements EventRepository {
     await this.pool.query('UPDATE events SET seats_total = seats_total + $2, seats_available = seats_available + $2 WHERE id = $1', [id, seats])
   }
 
+  async save(eventId: string, userId: string): Promise<void> {
+    await this.pool.query('INSERT INTO saved_events (user_id, event_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [userId, eventId])
+  }
+
+  async unsave(eventId: string, userId: string): Promise<void> {
+    await this.pool.query('DELETE FROM saved_events WHERE user_id = $1 AND event_id = $2', [userId, eventId])
+  }
+
+  async listSaved(userId: string): Promise<EventRecord[]> {
+    const { rows } = await this.pool.query<EventRow>(
+      `${SELECT} JOIN saved_events mine ON mine.event_id = e.id AND mine.user_id::text = $1 ORDER BY e.starts_at, e.name`,
+      [userId],
+    )
+    return rows.map(toRecord)
+  }
+
   async delete(id: string): Promise<boolean> {
     const client = await this.pool.connect()
     try {

@@ -54,6 +54,20 @@ export function buildEventRouter({ eventService, tokens, writeLimiter }: EventRo
     res.status(204).end()
   })
 
+  router.put('/events/:id/save', writeLimiter, async (req, res) => {
+    await eventService.save(actorOf(res), req.params.id)
+    res.status(204).end()
+  })
+
+  router.delete('/events/:id/save', writeLimiter, async (req, res) => {
+    await eventService.unsave(actorOf(res), req.params.id)
+    res.status(204).end()
+  })
+
+  router.get('/saved', async (_req, res) => {
+    res.json({ events: await eventService.listSaved(actorOf(res)) })
+  })
+
   router.get('/venues', async (req, res) => {
     res.json({ venues: await eventService.venues(parseInput(cityFilterSchema, req.query).city) })
   })

@@ -82,6 +82,11 @@ export interface EventRepository {
   /** Throws EventCodeTakenError if the new code is in use. */
   update(id: string, changes: EventChanges): Promise<void>
   addSeats(id: string, seats: number): Promise<void>
+  /** Saving twice changes nothing. */
+  save(eventId: string, userId: string): Promise<void>
+  unsave(eventId: string, userId: string): Promise<void>
+  /** The user's saved events, soonest first. */
+  listSaved(userId: string): Promise<EventRecord[]>
   /** Returns false, deleting nothing, while the event has confirmed bookings. */
   delete(id: string): Promise<boolean>
 }
