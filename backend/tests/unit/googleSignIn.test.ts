@@ -30,6 +30,10 @@ function fakeGoogleClient({ idToken = 'google-id-token', payload = ashaPayload, 
 }
 
 describe('GoogleOAuthSignIn', () => {
+  // Failures are logged for whoever sets up the Google client; keep the test output clean.
+  beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => {}))
+  afterEach(() => jest.restoreAllMocks())
+
   it('swaps the code for an ID token, checks it was issued for this app, and reads the profile', async () => {
     const { client, calls } = fakeGoogleClient()
     const profile = await new GoogleOAuthSignIn(CLIENT_ID, client).exchangeCode('popup-code')
