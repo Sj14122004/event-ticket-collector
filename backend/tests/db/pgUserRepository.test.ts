@@ -17,7 +17,7 @@ describe('PgUserRepository', () => {
   it('creates a user with the default role and finds it by email and by id', async () => {
     const created = await users.create(asha)
 
-    expect(created).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), ...asha, role: 'user' })
+    expect(created).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), ...asha, role: 'user', googleId: null })
     await expect(users.findByEmail('asha@example.com')).resolves.toEqual(created)
     await expect(users.findById(created.id)).resolves.toEqual(created)
   })
@@ -45,5 +45,33 @@ describe('PgUserRepository', () => {
     const { id } = await users.create(asha)
     await users.updatePassword(id, 'scrypt$new-hash')
     await expect(users.findById(id)).resolves.toMatchObject({ passwordHash: 'scrypt$new-hash' })
+  })
+
+  describe('Google accounts', () => {
+    const googleAsha = { name: 'Asha Rao', email: 'asha@example.com', passwordHash: null, googleId: 'google-sub-123' }
+
+    it('creates a user without a password and finds them by Google id', async () => {
+      const created = await users.create(googleAsha)
+
+      expect(created).toMatchObject({ passwordHash: null, googleId: 'google-sub-123' })
+      await expect(users.findByGoogleId('google-sub-123')).resolves.toEqual(created)
+    })
+
+    it('returns null for an unknown Google id', async () => {
+      await expect(users.findByGoogleId('google-sub-unknown')).resolves.toBeNull()
+    })
+
+    it('refuses a second account with the same Google id', async () => {
+      await users.create(googleAsha)
+      await expect(users.create({ ...googleAsha, email: 'other@example.com' })).rejects.toBeInstanceOf(EmailTakenError)
+    })
+
+    it('links a Google account to an existing user and removes their password', async () => {
+      const { id } = await users.create(asha)
+      const linked = await users.linkGoogleAccount(id, 'google-sub-123')
+
+      expect(linked).toMatchObject({ id, googleId: 'google-sub-123', passwordHash: null })
+      await expect(users.findByGoogleId('google-sub-123')).resolves.toEqual(linked)
+    })
   })
 })
