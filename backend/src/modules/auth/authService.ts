@@ -11,7 +11,7 @@ import type {
   User,
   UserRepository,
 } from './repositories'
-import type { TokenService } from './tokenService'
+import type { SessionLength, TokenService } from './tokenService'
 import {
   CaptchaRequiredError,
   EmailTakenError,
@@ -43,6 +43,8 @@ export interface AuthServiceDependencies {
 export interface AuthResult {
   token: string
   user: PublicUser
+  /** How long the login lasts; the session cookie follows it. */
+  sessionLength: SessionLength
 }
 
 export interface GoogleAuthResult extends AuthResult {
@@ -106,7 +108,7 @@ export class AuthService {
       email: normaliseEmail(email),
       passwordHash: await this.deps.hasher.hash(password),
     })
-    return this.signIn(user, false)
+    return this.signIn(user, 'week')
   }
 
   async login({ email, password, rememberMe = false, captchaToken }: LoginInput): Promise<AuthResult> {
@@ -126,7 +128,7 @@ export class AuthService {
     }
 
     await loginFailures.clear(normalised)
-    return this.signIn(user, rememberMe)
+    return this.signIn(user, rememberMe ? 'month' : 'browser')
   }
 
   /**
@@ -140,16 +142,17 @@ export class AuthService {
     const email = normaliseEmail(profile.email)
 
     const existing = await this.findAccountForGoogle(profile.googleId, email)
-    if (existing) return { ...this.signIn(existing, rememberMe), isNewAccount: false }
+    const length: SessionLength = rememberMe ? 'month' : 'browser'
+    if (existing) return { ...this.signIn(existing, length), isNewAccount: false }
 
     try {
       const created = await this.deps.users.create({ name: profile.name, email, passwordHash: null, googleId: profile.googleId })
-      return { ...this.signIn(created, rememberMe), isNewAccount: true }
+      return { ...this.signIn(created, length), isNewAccount: true }
     } catch (error) {
       // Two first sign-ins at the same moment: the other one created the account, so use it.
       const createdMeanwhile = error instanceof EmailTakenError ? await this.findAccountForGoogle(profile.googleId, email) : null
       if (!createdMeanwhile) throw error
-      return { ...this.signIn(createdMeanwhile, rememberMe), isNewAccount: false }
+      return { ...this.signIn(createdMeanwhile, length), isNewAccount: false }
     }
   }
 
@@ -167,7 +170,7 @@ export class AuthService {
 
   async verifyMagicLink(token: string): Promise<AuthResult> {
     const user = await this.userForOneTimeToken(token, 'magic_link')
-    return this.signIn(user, false)
+    return this.signIn(user, 'browser')
   }
 
   /** Emails a one-time password reset link. Unknown emails get nothing, and the caller cannot tell. */
@@ -243,7 +246,7 @@ export class AuthService {
     return this.deps.now ? this.deps.now() : new Date()
   }
 
-  private signIn(user: User, rememberMe: boolean): AuthResult {
-    return { token: this.deps.tokens.issue(user, { rememberMe }), user: toPublicUser(user) }
+  private signIn(user: User, sessionLength: SessionLength): AuthResult {
+    return { token: this.deps.tokens.issue(user, { length: sessionLength }), user: toPublicUser(user), sessionLength }
   }
 }

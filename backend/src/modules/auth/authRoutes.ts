@@ -25,8 +25,8 @@ export function buildAuthRouter({ authService, tokens, credentialLimiter, sessio
   const router = Router()
 
   /** Puts the login token in the session cookie and replies with the rest; the token never reaches page scripts. */
-  const startSession = (res: Response, { token, ...body }: AuthResult, remember: boolean, status = 200) => {
-    setSessionCookie(res, token, remember, sessionCookie)
+  const startSession = (res: Response, { token, sessionLength, ...body }: AuthResult, status = 200) => {
+    setSessionCookie(res, token, sessionLength, sessionCookie)
     res.status(status).json(body)
   }
 
@@ -49,17 +49,17 @@ export function buildAuthRouter({ authService, tokens, credentialLimiter, sessio
   })
 
   router.post('/register', async (req, res) => {
-    startSession(res, await authService.register(parseInput(registerSchema, req.body)), false, 201)
+    startSession(res, await authService.register(parseInput(registerSchema, req.body)), 201)
   })
 
   router.post('/login', async (req, res) => {
     const input = parseInput(loginSchema, req.body)
-    startSession(res, await authService.login(input), input.rememberMe)
+    startSession(res, await authService.login(input))
   })
 
   router.post('/google', async (req, res) => {
     const { code, rememberMe } = parseInput(googleSchema, req.body)
-    startSession(res, await authService.continueWithGoogle(code, { rememberMe }), rememberMe)
+    startSession(res, await authService.continueWithGoogle(code, { rememberMe }))
   })
 
   router.post('/magic-link', async (req, res) => {
@@ -68,7 +68,7 @@ export function buildAuthRouter({ authService, tokens, credentialLimiter, sessio
   })
 
   router.post('/magic-link/verify', async (req, res) => {
-    startSession(res, await authService.verifyMagicLink(parseInput(tokenSchema, req.body).token), false)
+    startSession(res, await authService.verifyMagicLink(parseInput(tokenSchema, req.body).token))
   })
 
   router.post('/forgot-password', async (req, res) => {

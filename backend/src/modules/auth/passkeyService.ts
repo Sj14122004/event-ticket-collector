@@ -179,7 +179,7 @@ export class PasskeyService {
 
     const { newCounter, credentialBackedUp } = verification.authenticationInfo
     await this.deps.passkeys.recordUse(passkey.id, { counter: newCounter, backedUp: credentialBackedUp, usedAt: this.now() })
-    return { token: this.deps.tokens.issue(user, { rememberMe: true }), user: toPublicUser(user) }
+    return { token: this.deps.tokens.issue(user, { length: 'month' }), user: toPublicUser(user), sessionLength: 'month' }
   }
 
   async list(userId: string): Promise<PasskeySummary[]> {

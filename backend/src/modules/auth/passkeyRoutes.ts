@@ -69,8 +69,8 @@ export function buildPasskeyRouter({ passkeyService, tokens, credentialLimiter, 
     const { response } = parseInput(passkeyLoginSchema, req.body)
     const challengeId = readChallengeId(req)
     clearChallengeCookie(res, sessionCookie)
-    const { token, user } = await passkeyService.finishLogin(challengeId, response as AuthenticationResponseJSON)
-    setSessionCookie(res, token, true, sessionCookie)
+    const { token, user, sessionLength } = await passkeyService.finishLogin(challengeId, response as AuthenticationResponseJSON)
+    setSessionCookie(res, token, sessionLength, sessionCookie)
     res.json({ user })
   })
 

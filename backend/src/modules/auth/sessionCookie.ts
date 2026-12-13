@@ -1,6 +1,6 @@
 import type { CookieOptions, Request, Response } from 'express'
 import { PASSKEY_CHALLENGE_LIFETIME_MINUTES } from './passkeyService'
-import { REMEMBERED_LIFETIME_SECONDS } from './tokenService'
+import { SESSION_LENGTH_SECONDS, type SessionLength } from './tokenService'
 
 /**
  * The login session lives in an HttpOnly cookie: the browser sends it automatically and page
@@ -16,9 +16,13 @@ export interface SessionCookieSettings {
 
 const cookieOptions = ({ secure }: SessionCookieSettings): CookieOptions => ({ httpOnly: true, secure, sameSite: 'lax', path: '/' })
 
-/** A remembered session survives browser restarts for 30 days; any other ends when the browser closes. */
-export function setSessionCookie(res: Response, token: string, remember: boolean, settings: SessionCookieSettings) {
-  res.cookie(SESSION_COOKIE, token, remember ? { ...cookieOptions(settings), maxAge: REMEMBERED_LIFETIME_SECONDS * 1000 } : cookieOptions(settings))
+/** A "browser" session ends when the browser closes; a week or month one survives restarts until it expires. */
+export function setSessionCookie(res: Response, token: string, length: SessionLength, settings: SessionCookieSettings) {
+  res.cookie(
+    SESSION_COOKIE,
+    token,
+    length === 'browser' ? cookieOptions(settings) : { ...cookieOptions(settings), maxAge: SESSION_LENGTH_SECONDS[length] * 1000 },
+  )
 }
 
 export function clearSessionCookie(res: Response, settings: SessionCookieSettings) {

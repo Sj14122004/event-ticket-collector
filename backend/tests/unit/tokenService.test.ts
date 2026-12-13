@@ -11,17 +11,17 @@ describe('JwtTokenService', () => {
   afterEach(() => jest.useRealTimers())
 
   it('reads back who the token was issued to', () => {
-    const token = tokens.issue(user, { rememberMe: false })
+    const token = tokens.issue(user, { length: 'browser' })
     expect(tokens.verify(token)).toEqual({ userId: user.id, role: 'user' })
   })
 
   it('rejects a token signed with a different secret', () => {
-    const forged = new JwtTokenService('another-secret-that-is-also-32-characters').issue(user, { rememberMe: false })
+    const forged = new JwtTokenService('another-secret-that-is-also-32-characters').issue(user, { length: 'browser' })
     expect(tokens.verify(forged)).toBeNull()
   })
 
   it('rejects a token whose payload was edited', () => {
-    const [header, , signature] = tokens.issue(user, { rememberMe: false }).split('.')
+    const [header, , signature] = tokens.issue(user, { length: 'browser' }).split('.')
     const adminPayload = Buffer.from(JSON.stringify({ sub: user.id, role: 'admin' })).toString('base64url')
     expect(tokens.verify(`${header}.${adminPayload}.${signature}`)).toBeNull()
   })
@@ -32,7 +32,7 @@ describe('JwtTokenService', () => {
 
   it('expires after a day without "remember me"', () => {
     jest.useFakeTimers({ now: new Date('2026-12-13T10:00:00Z') })
-    const token = tokens.issue(user, { rememberMe: false })
+    const token = tokens.issue(user, { length: 'browser' })
 
     jest.setSystemTime(Date.now() + 23 * HOUR)
     expect(tokens.verify(token)).not.toBeNull()
@@ -42,7 +42,7 @@ describe('JwtTokenService', () => {
 
   it('lasts 30 days with "remember me"', () => {
     jest.useFakeTimers({ now: new Date('2026-12-13T10:00:00Z') })
-    const token = tokens.issue(user, { rememberMe: true })
+    const token = tokens.issue(user, { length: 'month' })
 
     jest.setSystemTime(Date.now() + 29 * DAY)
     expect(tokens.verify(token)).not.toBeNull()
