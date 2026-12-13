@@ -72,6 +72,11 @@ Nothing needs configuring. To change something, copy `.env.docker.example` to `.
 - set real Turnstile keys,
 - set a strong `DB_PASSWORD` and `JWT_SECRET`.
 
+## Deploying
+
+On Render, one Blueprint (`render.yaml`) sets up the database, API and web app together:
+see [docs/deploy-render.md](docs/deploy-render.md).
+
 ## Developing without Docker
 
 Needs Node 24 and PostgreSQL 17.

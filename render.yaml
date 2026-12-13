@@ -1,0 +1,92 @@
+# Render Blueprint: Postgres, the API and the web app, wired together.
+# Render dashboard > New > Blueprint > pick this repository. See docs/deploy-render.md.
+#
+# The web app forwards /api/* to the API, so the browser only ever talks to one site and the
+# HttpOnly session cookie stays first-party. If Render gives either service a different
+# address than the one below (names are first come, first served), update FRONTEND_URL and the
+# /api/* rewrite to match, then redeploy.
+
+databases:
+  - name: encore-db
+    plan: free
+    databaseName: event_booking
+    user: encore
+
+services:
+  - type: web
+    name: encore-api-sj14
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        value: https://encore-web-sj14.onrender.com
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        fromDatabase: { name: encore-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: encore-db, property: port }
+      - key: DB_USER
+        fromDatabase: { name: encore-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: encore-db, property: password }
+      - key: DB_NAME
+        fromDatabase: { name: encore-db, property: database }
+      - key: DB_POOL_MAX
+        value: "10"
+      # Requests pass through Render's proxy and the web app's rewrite.
+      - key: TRUST_PROXY
+        value: "2"
+      # Required in production: your Cloudflare Turnstile secret key.
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      # Optional: Google sign-in. Fill both or neither.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+  - type: web
+    name: encore-web-sj14
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Blank: the app calls /api on its own address, which the rewrite below forwards.
+      - key: VITE_API_URL
+        value: ""
+      # The site key matching TURNSTILE_SECRET_KEY above.
+      - key: VITE_TURNSTILE_SITE_KEY
+        sync: false
+      # Optional: the same Google client id as the API's.
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://encore-api-sj14.onrender.com/api/*
+      # Every other path is a page of the single-page app.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
