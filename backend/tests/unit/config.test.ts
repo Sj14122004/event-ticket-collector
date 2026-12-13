@@ -76,6 +76,40 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ JWT_SECRET: SECRET, GOOGLE_CLIENT_SECRET: 'google-secret' })).toThrow(/GOOGLE_CLIENT_ID/)
   })
 
+  it('sends email through Gmail SMTP when a login is set, from the Gmail address by default', () => {
+    const config = loadConfig({ JWT_SECRET: SECRET, SMTP_USER: 'encore.tickets@gmail.com', SMTP_PASS: 'abcd efgh ijkl mnop' })
+    expect(config.email).toEqual({
+      host: 'smtp.gmail.com',
+      port: 465,
+      user: 'encore.tickets@gmail.com',
+      // Gmail shows app passwords in groups of four; the spaces are not part of it.
+      pass: 'abcdefghijklmnop',
+      from: 'Encore <encore.tickets@gmail.com>',
+    })
+  })
+
+  it('lets the mail server and sender name be changed', () => {
+    const config = loadConfig({
+      JWT_SECRET: SECRET,
+      SMTP_HOST: 'smtp-relay.brevo.com',
+      SMTP_PORT: '587',
+      SMTP_USER: 'login@brevo',
+      SMTP_PASS: 'key',
+      EMAIL_FROM: 'Encore <tickets@encore.example>',
+    })
+    expect(config.email).toEqual({ host: 'smtp-relay.brevo.com', port: 587, user: 'login@brevo', pass: 'key', from: 'Encore <tickets@encore.example>' })
+  })
+
+  it('prints emails to the log when no mail login is set', () => {
+    expect(loadConfig({ JWT_SECRET: SECRET }).email).toBeUndefined()
+    expect(loadConfig({ JWT_SECRET: SECRET, SMTP_USER: ' ', SMTP_PASS: '' }).email).toBeUndefined()
+  })
+
+  it('needs both the mail login and password', () => {
+    expect(() => loadConfig({ JWT_SECRET: SECRET, SMTP_USER: 'encore.tickets@gmail.com' })).toThrow(/SMTP_PASS/)
+    expect(() => loadConfig({ JWT_SECRET: SECRET, SMTP_PASS: 'abcd' })).toThrow(/SMTP_USER/)
+  })
+
   it('treats a blank TURNSTILE_SECRET_KEY as not set (the placeholder human check)', () => {
     expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: '' }).turnstileSecretKey).toBeUndefined()
     expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: ' turnstile-secret ' }).turnstileSecretKey).toBe('turnstile-secret')
