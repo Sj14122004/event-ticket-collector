@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AuthError, logIn, PLACEHOLDER_CAPTCHA_TOKEN, sendMagicLink, sendPasswordReset, type AuthUser } from '../../../services/authService'
+import { AuthError, logIn, sendMagicLink, sendPasswordReset, type AuthUser } from '../../../services/authService'
 import { ActionButton } from '../components/ActionButton'
 import { Checkbox } from '../components/Checkbox'
 import { EmailBadge } from '../components/EmailBadge'
@@ -32,7 +32,10 @@ export function PasswordStep(props: PasswordStepProps) {
   const { email, failedAttempts, onFailedAttempt, onCaptchaRequired, onEditEmail, onLoggedIn, onMagicLinkSent, onResetLinkSent } = props
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(true)
-  const [robotVerified, setRobotVerified] = useState(false)
+  /** Token from the human check; each one works for a single login attempt. */
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  /** Bumped after every attempt so the human check starts again with a fresh token. */
+  const [robotRound, setRobotRound] = useState(0)
   const [errors, setErrors] = useState<Errors>({})
   const [pending, setPending] = useState<PendingAction>(null)
 
@@ -45,23 +48,25 @@ export function PasswordStep(props: PasswordStepProps) {
       setErrors({ password: 'Enter your password.' })
       return
     }
-    if (needsRobotCheck && !robotVerified) {
-      setErrors({ robot: 'Tick the box to confirm you are not a robot.' })
+    if (needsRobotCheck && !captchaToken) {
+      setErrors({ robot: 'Complete the robot check to continue.' })
       return
     }
     setErrors({})
     setPending('login')
     try {
-      onLoggedIn(await logIn(email, password, rememberMe, robotVerified ? PLACEHOLDER_CAPTCHA_TOKEN : undefined))
+      onLoggedIn(await logIn(email, password, rememberMe, captchaToken ?? undefined))
     } catch (error) {
-      setRobotVerified(false) // a human check is single-use, like a Turnstile token
+      // The token has been used up: start the human check again.
+      setCaptchaToken(null)
+      setRobotRound((round) => round + 1)
       if (error instanceof AuthError && error.code === 'WRONG_PASSWORD') {
         onFailedAttempt()
         if (error.captchaRequired) onCaptchaRequired()
         setErrors({ password: 'That password is not right. Try again, or get a magic link instead.' })
       } else if (error instanceof AuthError && error.code === 'CAPTCHA_REQUIRED') {
         onCaptchaRequired()
-        setErrors({ robot: 'Tick the box to confirm you are not a robot.' })
+        setErrors({ robot: 'Complete the robot check to continue.' })
       } else {
         setErrors({ form: error instanceof AuthError ? error.message : 'Something went wrong while logging in. Try again.' })
       }
@@ -119,11 +124,11 @@ export function PasswordStep(props: PasswordStepProps) {
 
         {needsRobotCheck && (
           <RobotCheck
-            verified={robotVerified}
+            key={robotRound}
             error={errors.robot}
-            onVerifiedChange={(verified) => {
-              setRobotVerified(verified)
-              if (verified) setErrors({ ...errors, robot: undefined })
+            onTokenChange={(token) => {
+              setCaptchaToken(token)
+              if (token) setErrors((current) => ({ ...current, robot: undefined }))
             }}
           />
         )}
