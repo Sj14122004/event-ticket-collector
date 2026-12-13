@@ -18,10 +18,10 @@ export const TEST_JWT_SECRET = 'unit-test-secret-that-is-at-least-32-chars'
 export const TEST_RELYING_PARTY = { id: 'encore.test', name: 'Encore', origins: [TEST_APP_URL] }
 
 /** Builds an AuthService and a PasskeyService on in-memory stores, with a controllable clock. */
-export function createAuthHarness() {
+/** `users` shares accounts with another harness, e.g. to restart with different settings. */
+export function createAuthHarness({ adminEmails = [], users = new InMemoryUserRepository() }: { adminEmails?: string[]; users?: InMemoryUserRepository } = {}) {
   let currentTime = new Date('2026-12-13T10:00:00Z')
   const now = () => new Date(currentTime)
-  const users = new InMemoryUserRepository()
   const loginFailures = new InMemoryLoginFailureRepository()
   const oneTimeTokens = new InMemoryOneTimeTokenRepository(now)
   const emails = new RecordingEmailSender()
@@ -38,6 +38,7 @@ export function createAuthHarness() {
     emails,
     google,
     appUrl: TEST_APP_URL,
+    adminEmails,
     now,
   })
 
@@ -48,6 +49,7 @@ export function createAuthHarness() {
     challenges: new InMemoryWebAuthnChallengeRepository(now),
     tokens,
     relyingParty: TEST_RELYING_PARTY,
+    adminEmails,
     now,
   })
 

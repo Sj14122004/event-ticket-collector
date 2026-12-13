@@ -116,6 +116,11 @@ describe('loadConfig', () => {
     expect(loadConfig({ JWT_SECRET: SECRET, STRIPE_SECRET_KEY: 'sk_test_123' }).stripe).toEqual({ secretKey: 'sk_test_123', webhookSecret: undefined })
   })
 
+  it('reads the admin emails as a tidy lower-case list, empty by default', () => {
+    expect(loadConfig({ JWT_SECRET: SECRET, ADMIN_EMAILS: ' Asha@Example.com , ravi@example.com,' }).adminEmails).toEqual(['asha@example.com', 'ravi@example.com'])
+    expect(loadConfig({ JWT_SECRET: SECRET }).adminEmails).toEqual([])
+  })
+
   it('books without payment when no Stripe key is set', () => {
     expect(loadConfig({ JWT_SECRET: SECRET }).stripe).toBeUndefined()
     expect(loadConfig({ JWT_SECRET: SECRET, STRIPE_SECRET_KEY: ' ' }).stripe).toBeUndefined()
