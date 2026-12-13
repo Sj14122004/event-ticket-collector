@@ -27,6 +27,12 @@ describe('session cookie', () => {
     expect(sessionSetCookie(session)).not.toMatch(/Max-Age|Expires/)
   })
 
+  it('keeps a new account logged in for 7 days', async () => {
+    const { api } = createTestApp()
+    const res = await api.post('/api/auth/register').send(asha).expect(201)
+    expect(sessionSetCookie(res)).toMatch(new RegExp(`; Max-Age=${7 * 24 * 60 * 60}`))
+  })
+
   it('marks the cookie Secure when the app is served over HTTPS', async () => {
     const { api } = await createTestAppWithAsha({ secureCookies: true })
     const res = await api.post('/api/auth/login').send({ email: asha.email, password: asha.password })

@@ -2,6 +2,8 @@ import { ScryptPasswordHasher } from '../../src/modules/auth/passwordHasher'
 import { EmailTakenError } from '../../src/shared/errors'
 import { asha, createAuthHarness } from '../support/authServiceHarness'
 
+const DAY = 24 * 60 * 60 * 1000
+
 describe('AuthService: email check and sign up', () => {
   it('reports that an unknown email has no account', async () => {
     const { service } = createAuthHarness()
@@ -35,5 +37,16 @@ describe('AuthService: email check and sign up', () => {
     const { service } = createAuthHarness()
     await service.register(asha)
     await expect(service.register({ ...asha, email: 'ASHA@example.com' })).rejects.toBeInstanceOf(EmailTakenError)
+  })
+
+  it('keeps a new account logged in for 7 days', async () => {
+    const { service, tokens } = createAuthHarness()
+    const { token } = await service.register(asha)
+
+    jest.useFakeTimers({ now: Date.now() + 6 * DAY })
+    expect(tokens.verify(token)).not.toBeNull()
+    jest.setSystemTime(Date.now() + 2 * DAY) // day 8
+    expect(tokens.verify(token)).toBeNull()
+    jest.useRealTimers()
   })
 })
