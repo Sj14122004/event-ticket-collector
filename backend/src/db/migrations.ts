@@ -89,4 +89,82 @@ export const migrations: Migration[] = [
       CREATE INDEX webauthn_challenges_expires_at_idx ON webauthn_challenges (expires_at);
     `,
   },
+  {
+    name: '006_create_venues_and_events',
+    sql: `
+      -- Places events happen. The coordinates find venues near someone.
+      CREATE TABLE venues (
+        id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        name      text NOT NULL UNIQUE CHECK (char_length(name) BETWEEN 1 AND 120),
+        area      text NOT NULL,
+        city      text NOT NULL,
+        latitude  double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+        longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180)
+      );
+      CREATE INDEX venues_city_idx ON venues (city);
+
+      -- Anyone signed in can add an event; created_by is null for events that came with the app.
+      CREATE TABLE events (
+        id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        code            text NOT NULL CHECK (code = upper(code) AND char_length(code) BETWEEN 2 AND 40),
+        name            text NOT NULL CHECK (char_length(name) BETWEEN 2 AND 120),
+        description     text NOT NULL DEFAULT '' CHECK (char_length(description) <= 2000),
+        category        text NOT NULL CHECK (category IN ('concert', 'festival', 'conference', 'sports', 'theatre', 'comedy', 'exhibition', 'esports')),
+        venue_id        uuid NOT NULL REFERENCES venues (id),
+        starts_at       timestamptz NOT NULL,
+        price           numeric(10, 2) NOT NULL CHECK (price >= 0),
+        seats_total     integer NOT NULL CHECK (seats_total > 0),
+        seats_available integer NOT NULL CHECK (seats_available BETWEEN 0 AND seats_total),
+        image_url       text,
+        created_by      uuid REFERENCES users (id) ON DELETE SET NULL,
+        created_at      timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX events_code_key ON events (code);
+      CREATE INDEX events_starts_at_idx ON events (starts_at);
+      CREATE INDEX events_venue_id_idx ON events (venue_id);
+
+      -- Events a user bookmarked ("Saved").
+      CREATE TABLE saved_events (
+        user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        event_id   uuid NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, event_id)
+      );
+
+      INSERT INTO venues (name, area, city, latitude, longitude) VALUES
+        ('Harbour Dome', 'Worli', 'Mumbai', 19.0176, 72.817),
+        ('The Cellar Club', 'Colaba', 'Mumbai', 18.9067, 72.8147),
+        ('Royal Crescent Theatre', 'Bandra West', 'Mumbai', 19.0596, 72.8295),
+        ('Northgate Arena', 'Andheri East', 'Mumbai', 19.1136, 72.8697),
+        ('Lumen Gallery', 'Hauz Khas', 'Delhi', 28.5494, 77.2001),
+        ('Capital Grounds', 'Pragati Maidan', 'Delhi', 28.6181, 77.2436),
+        ('Riverside Fields', 'Mayur Vihar', 'Delhi', 28.604, 77.295),
+        ('Garden City Arena', 'Koramangala', 'Bengaluru', 12.9352, 77.6245),
+        ('The Loft', 'Indiranagar', 'Bengaluru', 12.9784, 77.6408),
+        ('Whitefield Convention Hall', 'Whitefield', 'Bengaluru', 12.9698, 77.75),
+        ('Deccan Amphitheatre', 'Deccan Gymkhana', 'Pune', 18.5167, 73.8411),
+        ('Koregaon Comedy House', 'Koregaon Park', 'Pune', 18.5362, 73.894);
+    `,
+  },
+  {
+    name: '007_seed_sample_events',
+    sql: `
+      -- Sample events so a new install has something to browse. Dates are relative to when this runs.
+      INSERT INTO events (code, name, description, category, venue_id, starts_at, price, seats_total, seats_available) VALUES
+        ('NEON-TIDES', 'Neon Tides Live', 'An electronic night on the waterfront, with a light show over the sea.', 'concert', (SELECT id FROM venues WHERE name = 'Harbour Dome'), date_trunc('hour', now()) + interval '2 days' + interval '19 hours', 1499, 500, 500),
+        ('BRASS-JAZZ', 'Midnight Brass Jazz Night', 'A big band plays late into the night.', 'concert', (SELECT id FROM venues WHERE name = 'The Cellar Club'), date_trunc('hour', now()) + interval '5 days' + interval '19 hours', 899, 120, 120),
+        ('WILDFLOWER', 'Wildflower Folk Festival', 'Two stages of folk and indie music, food stalls and a craft market.', 'festival', (SELECT id FROM venues WHERE name = 'Riverside Fields'), date_trunc('hour', now()) + interval '9 days' + interval '19 hours', 1999, 2000, 2000),
+        ('DERBY-FINAL', 'City Derby Final', 'The season decider under the floodlights.', 'sports', (SELECT id FROM venues WHERE name = 'Northgate Arena'), date_trunc('hour', now()) + interval '12 days' + interval '19 hours', 550, 8000, 8000),
+        ('LAUGH-LAMENT', 'Laughter and Lament', 'Stand-up comedy with five rising comics.', 'comedy', (SELECT id FROM venues WHERE name = 'Koregaon Comedy House'), date_trunc('hour', now()) + interval '3 days' + interval '19 hours', 399, 150, 150),
+        ('CELLAR-LAUGHS', 'Cellar Laughs: Open Mic', 'New comics try out their sets. Expect surprises.', 'comedy', (SELECT id FROM venues WHERE name = 'The Cellar Club'), date_trunc('hour', now()) + interval '4 days' + interval '19 hours', 249, 80, 80),
+        ('GREEN-PLANET', 'Green Planet Climate Expo', 'Exhibits and talks on climate solutions, for all ages.', 'exhibition', (SELECT id FROM venues WHERE name = 'Lumen Gallery'), date_trunc('hour', now()) + interval '5 days' + interval '19 hours', 299, 600, 600),
+        ('SILVER-SWAN', 'The Silver Swan Ballet', 'A classic ballet in three acts.', 'theatre', (SELECT id FROM venues WHERE name = 'Royal Crescent Theatre'), date_trunc('hour', now()) + interval '6 days' + interval '19 hours', 1299, 400, 400),
+        ('GLASS-ORCHARD', 'The Glass Orchard', 'A new play about family, memory and a fragile inheritance.', 'theatre', (SELECT id FROM venues WHERE name = 'Deccan Amphitheatre'), date_trunc('hour', now()) + interval '8 days' + interval '19 hours', 699, 300, 300),
+        ('ESPORTS-FINALS', 'Global Esports Finals', 'The top eight teams battle for the cup on the big screen.', 'esports', (SELECT id FROM venues WHERE name = 'Garden City Arena'), date_trunc('hour', now()) + interval '7 days' + interval '19 hours', 999, 3000, 3000),
+        ('DEVSUMMIT-27', 'DevSummit 2027', 'Two days of talks and workshops for software developers.', 'conference', (SELECT id FROM venues WHERE name = 'Whitefield Convention Hall'), date_trunc('hour', now()) + interval '20 days' + interval '19 hours', 4999, 1200, 1200),
+        ('HEALTH-FORUM', 'FutureHealth Forum', 'Doctors, founders and researchers on the future of care.', 'conference', (SELECT id FROM venues WHERE name = 'Capital Grounds'), date_trunc('hour', now()) + interval '15 days' + interval '19 hours', 2499, 900, 900),
+        ('INDIE-LOFT', 'Indie Night at The Loft', 'Three local bands, one small room.', 'concert', (SELECT id FROM venues WHERE name = 'The Loft'), date_trunc('hour', now()) + interval '2 days' + interval '19 hours', 599, 200, 200),
+        ('MONSOON-FEST', 'Monsoon Music Festival', 'A weekend of rock, pop and rain.', 'festival', (SELECT id FROM venues WHERE name = 'Garden City Arena'), date_trunc('hour', now()) + interval '25 days' + interval '19 hours', 2999, 5000, 5000);
+    `,
+  },
 ]

@@ -100,6 +100,18 @@ export class PasskeySignInError extends AppError {
   }
 }
 
+export class ForbiddenError extends AppError {
+  constructor(message = 'You can’t do that.') {
+    super(403, 'FORBIDDEN', message)
+  }
+}
+
+export class EventCodeTakenError extends AppError {
+  constructor() {
+    super(409, 'EVENT_CODE_TAKEN', 'Another event already uses that code. Choose a different one.')
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor() {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')
