@@ -111,4 +111,22 @@ describe('loadConfig', () => {
     expect(() => loadConfig(production)).toThrow(/RP_ID/)
     expect(() => loadConfig({ ...production, RP_ID: 'encore.example', RP_ORIGIN: 'http://encore.example' })).toThrow(/RP_ORIGIN/)
   })
+
+  it('fills the frontend address, CORS, email links and passkey settings from one FRONTEND_URL', () => {
+    const config = loadConfig({ NODE_ENV: 'production', JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: 'k', FRONTEND_URL: 'https://encore-web.onrender.com/' })
+
+    expect(config.appUrl).toBe('https://encore-web.onrender.com')
+    expect(config.corsOrigins).toEqual(['https://encore-web.onrender.com'])
+    expect(config.relyingParty).toMatchObject({ id: 'encore-web.onrender.com', origins: ['https://encore-web.onrender.com'] })
+  })
+
+  it('lets the specific settings override FRONTEND_URL', () => {
+    const config = loadConfig({ JWT_SECRET: SECRET, FRONTEND_URL: 'https://encore.example', CORS_ORIGIN: 'https://a.encore.example, https://encore.example' })
+    expect(config.corsOrigins).toEqual(['https://a.encore.example', 'https://encore.example'])
+    expect(config.appUrl).toBe('https://encore.example')
+  })
+
+  it('refuses a FRONTEND_URL that is not a web address', () => {
+    expect(() => loadConfig({ JWT_SECRET: SECRET, FRONTEND_URL: 'encore-web' })).toThrow(/FRONTEND_URL/)
+  })
 })
