@@ -11,6 +11,14 @@ import { type CeremonyOverrides, SoftwareAuthenticator } from '../support/softwa
 
 const ORIGIN = TEST_RELYING_PARTY.origins[0]
 const CHALLENGE_LIFETIME_MS = PASSKEY_CHALLENGE_LIFETIME_MINUTES * 60_000
+const DAY = 24 * 60 * 60_000
+
+// Failed checks are logged for whoever runs the server; keep test output clean.
+beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => {}))
+afterEach(() => {
+  jest.useRealTimers()
+  jest.restoreAllMocks()
+})
 
 async function setUp() {
   const harness = createAuthHarness()
@@ -150,10 +158,11 @@ describe('PasskeyService: signing in with a passkey', () => {
 
     expect(result.user).toEqual({ id: user.id, name: 'Asha Rao', email: 'asha@example.com', role: 'user' })
     expect(tokens.verify(result.token)?.userId).toBe(user.id)
-    advanceTime(7 * 24 * 60 * 60_000) // a week later: a remembered session is still valid
-    expect(tokens.verify(result.token)).not.toBeNull()
     const [passkey] = await passkeyService.list(user.id)
     expect(passkey.lastUsedAt).toEqual(new Date('2026-12-13T10:01:00Z'))
+
+    jest.useFakeTimers({ now: Date.now() + 7 * DAY }) // a week on, the session still holds
+    expect(tokens.verify(result.token)).not.toBeNull()
   })
 
   it('works again and again with an authenticator that does not count signatures', async () => {

@@ -82,6 +82,24 @@ export class PasskeyAlreadyRegisteredError extends AppError {
   }
 }
 
+export class PasskeyChallengeExpiredError extends AppError {
+  constructor() {
+    super(400, 'PASSKEY_CHALLENGE_EXPIRED', 'That passkey request timed out. Try again.')
+  }
+}
+
+export class PasskeyNotVerifiedError extends AppError {
+  constructor() {
+    super(400, 'PASSKEY_NOT_VERIFIED', "We couldn't verify that passkey. Try again.")
+  }
+}
+
+export class PasskeySignInError extends AppError {
+  constructor() {
+    super(401, 'PASSKEY_SIGN_IN_FAILED', "That passkey didn't work. Try again or use your email.")
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor() {
     super(429, 'TOO_MANY_REQUESTS', 'Too many requests. Wait a minute and try again.')

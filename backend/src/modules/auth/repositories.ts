@@ -1,4 +1,3 @@
-import type { AuthenticatorTransport } from '@simplewebauthn/server'
 import type { UserRole } from './tokenService'
 
 /** A stored user. `passwordHash` is null for accounts that only sign in without a password. */
@@ -64,7 +63,8 @@ export interface Passkey {
   publicKey: Uint8Array
   /** The authenticator's signature counter at its last use; 0 for authenticators that don't count. */
   counter: number
-  transports: AuthenticatorTransport[]
+  /** How the browser can reach the authenticator: "internal", "hybrid" (phone), "usb", ... */
+  transports: string[]
   /** multiDevice means the passkey syncs (e.g. iCloud Keychain, Google Password Manager). */
   deviceType: PasskeyDeviceType
   backedUp: boolean

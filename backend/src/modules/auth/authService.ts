@@ -83,7 +83,7 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 
 const firstName = (name: string) => name.split(/\s+/)[0]
 
-const toPublicUser = ({ id, name, email, role }: User): PublicUser => ({ id, name, email, role })
+export const toPublicUser = ({ id, name, email, role }: User): PublicUser => ({ id, name, email, role })
 
 /** Business rules for accounts: sign up, log in, Google sign-in, magic links and password resets. */
 export class AuthService {

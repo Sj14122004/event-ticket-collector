@@ -6,16 +6,22 @@
 import { randomUUID } from 'node:crypto'
 import type {
   LoginFailureRepository,
+  NewPasskey,
   NewUser,
   OneTimeTokenPurpose,
   OneTimeTokenRepository,
+  Passkey,
+  PasskeyRepository,
+  StoredChallenge,
   User,
   UserRepository,
+  WebAuthnCeremony,
+  WebAuthnChallengeRepository,
 } from '../../src/modules/auth/repositories'
 import type { CaptchaVerifier } from '../../src/modules/auth/captchaVerifier'
 import type { EmailMessage, EmailSender } from '../../src/modules/auth/emailSender'
 import type { GoogleProfile, GoogleSignIn } from '../../src/modules/auth/googleSignIn'
-import { EmailTakenError, GoogleSignInError } from '../../src/shared/errors'
+import { EmailTakenError, GoogleSignInError, PasskeyAlreadyRegisteredError } from '../../src/shared/errors'
 
 export class InMemoryUserRepository implements UserRepository {
   private readonly users = new Map<string, User>()
@@ -92,6 +98,59 @@ export class InMemoryOneTimeTokenRepository implements OneTimeTokenRepository {
     if (!token || token.used || token.purpose !== purpose || token.expiresAt <= this.now()) return null
     token.used = true
     return token.userId
+  }
+}
+
+export class InMemoryPasskeyRepository implements PasskeyRepository {
+  private readonly passkeys: Passkey[] = []
+
+  constructor(private readonly now: () => Date) {}
+
+  async create(passkey: NewPasskey) {
+    if (this.passkeys.some(({ credentialId }) => credentialId === passkey.credentialId)) throw new PasskeyAlreadyRegisteredError()
+    const stored: Passkey = { ...passkey, id: randomUUID(), createdAt: this.now(), lastUsedAt: null }
+    this.passkeys.push(stored)
+    return { ...stored }
+  }
+
+  async findByCredentialId(credentialId: string) {
+    const passkey = this.passkeys.find((stored) => stored.credentialId === credentialId)
+    return passkey ? { ...passkey } : null
+  }
+
+  async listByUser(userId: string) {
+    return this.passkeys.filter((passkey) => passkey.userId === userId).map((passkey) => ({ ...passkey }))
+  }
+
+  async recordUse(id: string, { counter, backedUp, usedAt }: { counter: number; backedUp: boolean; usedAt: Date }) {
+    const passkey = this.passkeys.find((stored) => stored.id === id)
+    if (passkey) Object.assign(passkey, { counter, backedUp, lastUsedAt: usedAt })
+  }
+
+  async delete(userId: string, id: string) {
+    const index = this.passkeys.findIndex((passkey) => passkey.id === id && passkey.userId === userId)
+    if (index === -1) return false
+    this.passkeys.splice(index, 1)
+    return true
+  }
+}
+
+export class InMemoryWebAuthnChallengeRepository implements WebAuthnChallengeRepository {
+  private readonly challenges = new Map<string, StoredChallenge & { ceremony: WebAuthnCeremony; expiresAt: Date }>()
+
+  constructor(private readonly now: () => Date) {}
+
+  async create(challenge: StoredChallenge & { ceremony: WebAuthnCeremony; expiresAt: Date }) {
+    const id = randomUUID()
+    this.challenges.set(id, challenge)
+    return id
+  }
+
+  async consume(id: string, ceremony: WebAuthnCeremony) {
+    const stored = this.challenges.get(id)
+    if (!stored || stored.ceremony !== ceremony || stored.expiresAt <= this.now()) return null
+    this.challenges.delete(id)
+    return { challenge: stored.challenge, userId: stored.userId }
   }
 }
 

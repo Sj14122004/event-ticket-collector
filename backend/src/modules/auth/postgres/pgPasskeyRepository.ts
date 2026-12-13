@@ -1,4 +1,3 @@
-import type { AuthenticatorTransport } from '@simplewebauthn/server'
 import type { Pool } from 'pg'
 import { PasskeyAlreadyRegisteredError } from '../../../shared/errors'
 import type { NewPasskey, Passkey, PasskeyDeviceType, PasskeyRepository } from '../repositories'
@@ -10,7 +9,7 @@ interface PasskeyRow {
   credential_id: string
   public_key: Buffer
   counter: string
-  transports: AuthenticatorTransport[]
+  transports: string[]
   device_type: PasskeyDeviceType
   backed_up: boolean
   name: string
