@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { checkEmailExists } from '../../../services/mockAuthService'
+import { AuthError, checkEmailExists } from '../../../services/authService'
 import { ActionButton } from '../components/ActionButton'
 import { SocialButtons } from '../components/SocialButtons'
 import { TextField } from '../components/TextField'
@@ -30,8 +30,8 @@ export function EmailStep({ initialEmail, onEmailChecked, onProviderSignIn }: Em
     try {
       const hasAccount = await checkEmailExists(email)
       onEmailChecked(email.trim(), hasAccount)
-    } catch {
-      setError('We could not check that email. Try again.')
+    } catch (error) {
+      setError(error instanceof AuthError ? error.message : 'We could not check that email. Try again.')
     } finally {
       setChecking(false)
     }

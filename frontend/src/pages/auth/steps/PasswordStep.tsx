@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AuthError, logIn, sendMagicLink, sendPasswordReset, type AuthUser } from '../../../services/mockAuthService'
+import { AuthError, logIn, PLACEHOLDER_CAPTCHA_TOKEN, sendMagicLink, sendPasswordReset, type AuthUser } from '../../../services/authService'
 import { ActionButton } from '../components/ActionButton'
 import { Checkbox } from '../components/Checkbox'
 import { EmailBadge } from '../components/EmailBadge'
@@ -11,6 +11,8 @@ interface PasswordStepProps {
   email: string
   failedAttempts: number
   onFailedAttempt: () => void
+  /** The server wants the human check before the next login (e.g. failures from an earlier visit). */
+  onCaptchaRequired: () => void
   onEditEmail: () => void
   onLoggedIn: (user: AuthUser) => void
   onMagicLinkSent: () => void
@@ -27,7 +29,7 @@ interface Errors {
 
 /** Step 2 for an existing account: password, remember me, magic link and reset options. */
 export function PasswordStep(props: PasswordStepProps) {
-  const { email, failedAttempts, onFailedAttempt, onEditEmail, onLoggedIn, onMagicLinkSent, onResetLinkSent } = props
+  const { email, failedAttempts, onFailedAttempt, onCaptchaRequired, onEditEmail, onLoggedIn, onMagicLinkSent, onResetLinkSent } = props
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(true)
   const [robotVerified, setRobotVerified] = useState(false)
@@ -50,14 +52,18 @@ export function PasswordStep(props: PasswordStepProps) {
     setErrors({})
     setPending('login')
     try {
-      onLoggedIn(await logIn(email, password, rememberMe))
+      onLoggedIn(await logIn(email, password, rememberMe, robotVerified ? PLACEHOLDER_CAPTCHA_TOKEN : undefined))
     } catch (error) {
+      setRobotVerified(false) // a human check is single-use, like a Turnstile token
       if (error instanceof AuthError && error.code === 'WRONG_PASSWORD') {
         onFailedAttempt()
-        setRobotVerified(false) // a human check is single-use, like a Turnstile token
+        if (error.captchaRequired) onCaptchaRequired()
         setErrors({ password: 'That password is not right. Try again, or get a magic link instead.' })
+      } else if (error instanceof AuthError && error.code === 'CAPTCHA_REQUIRED') {
+        onCaptchaRequired()
+        setErrors({ robot: 'Tick the box to confirm you are not a robot.' })
       } else {
-        setErrors({ form: 'Something went wrong while logging in. Try again.' })
+        setErrors({ form: error instanceof AuthError ? error.message : 'Something went wrong while logging in. Try again.' })
       }
     } finally {
       setPending(null)
@@ -75,8 +81,8 @@ export function PasswordStep(props: PasswordStepProps) {
         await sendPasswordReset(email)
         onResetLinkSent()
       }
-    } catch {
-      setErrors({ form: 'We could not send that email. Try again.' })
+    } catch (error) {
+      setErrors({ form: error instanceof AuthError ? error.message : 'We could not send that email. Try again.' })
     } finally {
       setPending(null)
     }

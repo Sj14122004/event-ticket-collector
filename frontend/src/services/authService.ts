@@ -1,0 +1,150 @@
+/**
+ * Auth service: the only file the UI talks to for login and sign-up.
+ *
+ * Email, password, magic-link and reset calls go to the backend (/api/auth). In development
+ * Vite proxies /api to the backend (see vite.config.ts); set VITE_API_URL to call another host.
+ * Google, Apple and Passkey are still mocks: they need accounts with those providers first.
+ */
+
+export interface AuthUser {
+  id: string
+  name: string
+  email: string
+  role: 'user' | 'admin'
+}
+
+export interface SignUpDetails {
+  name: string
+  email: string
+  password: string
+}
+
+export type AuthErrorCode =
+  | 'WRONG_PASSWORD'
+  | 'EMAIL_TAKEN'
+  | 'CAPTCHA_REQUIRED'
+  | 'VALIDATION'
+  | 'RATE_LIMITED'
+  | 'NETWORK'
+  | 'UNKNOWN'
+
+/** A known, user-facing auth failure. `message` is safe to show as-is. */
+export class AuthError extends Error {
+  readonly code: AuthErrorCode
+  /** True when the next login must include the "I am not a robot" check. */
+  readonly captchaRequired: boolean
+  /** Per-field messages for validation errors, keyed by field name. */
+  readonly fields: Record<string, string>
+
+  constructor(code: AuthErrorCode, message: string, options: { captchaRequired?: boolean; fields?: Record<string, string> } = {}) {
+    super(message)
+    this.name = 'AuthError'
+    this.code = code
+    this.captchaRequired = options.captchaRequired ?? false
+    this.fields = options.fields ?? {}
+  }
+}
+
+/** Token sent when the placeholder "I am not a robot" box is ticked. Must match the backend. */
+export const PLACEHOLDER_CAPTCHA_TOKEN = 'placeholder-human-check-passed'
+
+const API_BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/auth`
+const SESSION_KEY = 'encore.session'
+
+/** Backend error codes mapped to the codes the UI understands. */
+const ERROR_CODES: Record<string, AuthErrorCode> = {
+  INVALID_CREDENTIALS: 'WRONG_PASSWORD',
+  EMAIL_TAKEN: 'EMAIL_TAKEN',
+  CAPTCHA_REQUIRED: 'CAPTCHA_REQUIRED',
+  VALIDATION_ERROR: 'VALIDATION',
+  TOO_MANY_REQUESTS: 'RATE_LIMITED',
+}
+
+interface ApiErrorBody {
+  error?: { code?: string; message?: string; captchaRequired?: boolean; fields?: Record<string, string> }
+}
+
+async function request<T>(path: string, body: unknown): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new AuthError('NETWORK', 'We can’t reach Encore right now. Check your connection and try again.')
+  }
+
+  if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T
+
+  const { error } = (await response.json().catch(() => ({}))) as ApiErrorBody
+  throw new AuthError(ERROR_CODES[error?.code ?? ''] ?? 'UNKNOWN', error?.message ?? 'Something went wrong. Try again.', {
+    captchaRequired: error?.captchaRequired,
+    fields: error?.fields,
+  })
+}
+
+interface Session {
+  token: string
+  user: AuthUser
+}
+
+/** Keeps the login token: across browser restarts with "remember me", otherwise for this tab session only. */
+function saveSession(session: Session, rememberMe: boolean) {
+  const value = JSON.stringify(session)
+  localStorage.removeItem(SESSION_KEY)
+  sessionStorage.removeItem(SESSION_KEY)
+  ;(rememberMe ? localStorage : sessionStorage).setItem(SESSION_KEY, value)
+}
+
+/** The current login token and user, if someone is logged in. */
+export function getSession(): Session | null {
+  const value = localStorage.getItem(SESSION_KEY) ?? sessionStorage.getItem(SESSION_KEY)
+  return value ? (JSON.parse(value) as Session) : null
+}
+
+/** Identifier-first step: does this email already have an account? */
+export async function checkEmailExists(email: string): Promise<boolean> {
+  const { exists } = await request<{ exists: boolean }>('/check-email', { email })
+  return exists
+}
+
+export async function logIn(email: string, password: string, rememberMe: boolean, captchaToken?: string): Promise<AuthUser> {
+  const session = await request<Session>('/login', { email, password, rememberMe, captchaToken })
+  saveSession(session, rememberMe)
+  return session.user
+}
+
+export async function signUp(details: SignUpDetails): Promise<AuthUser> {
+  const session = await request<Session>('/register', details)
+  saveSession(session, false)
+  return session.user
+}
+
+export async function sendMagicLink(email: string): Promise<void> {
+  await request('/magic-link', { email })
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  await request('/forgot-password', { email })
+}
+
+/* ----- Still mocked: need Google, Apple and WebAuthn (passkey) set-up first ----- */
+
+const fakeDelay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+export async function continueWithGoogle(): Promise<AuthUser> {
+  await fakeDelay(1200)
+  return { id: 'mock-google', name: 'Google User', email: 'google.user@example.com', role: 'user' }
+}
+
+export async function continueWithApple(): Promise<AuthUser> {
+  await fakeDelay(1200)
+  return { id: 'mock-apple', name: 'Apple User', email: 'apple.user@example.com', role: 'user' }
+}
+
+export async function signInWithPasskey(): Promise<AuthUser> {
+  await fakeDelay(1000)
+  return { id: 'mock-passkey', name: 'Passkey User', email: 'passkey.user@example.com', role: 'user' }
+}

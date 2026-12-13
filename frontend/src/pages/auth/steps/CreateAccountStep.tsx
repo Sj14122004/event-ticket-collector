@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AuthError, signUp, type AuthUser } from '../../../services/mockAuthService'
+import { AuthError, signUp, type AuthUser } from '../../../services/authService'
 import { ActionButton } from '../components/ActionButton'
 import { Checkbox } from '../components/Checkbox'
 import { EmailBadge } from '../components/EmailBadge'
@@ -53,8 +53,12 @@ export function CreateAccountStep({ email, onEditEmail, onSwitchToLogin, onSigne
     } catch (error) {
       if (error instanceof AuthError && error.code === 'EMAIL_TAKEN') {
         setErrors({ form: 'An account with this email already exists.' })
+      } else if (error instanceof AuthError && error.code === 'VALIDATION') {
+        // The server re-checks every field; show its messages next to the fields they belong to.
+        const { name: nameError, password: passwordError, email: emailError } = error.fields
+        setErrors({ name: nameError, password: passwordError, form: emailError })
       } else {
-        setErrors({ form: 'Something went wrong while creating your account. Try again.' })
+        setErrors({ form: error instanceof AuthError ? error.message : 'Something went wrong while creating your account. Try again.' })
       }
     } finally {
       setSubmitting(false)

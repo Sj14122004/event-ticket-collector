@@ -6,13 +6,14 @@ import {
   continueWithGoogle,
   signInWithPasskey,
   type AuthUser,
-} from '../../services/mockAuthService'
+} from '../../services/authService'
 import { ModeToggle } from './components/ModeToggle'
 import { CreateAccountStep } from './steps/CreateAccountStep'
 import { EmailStep } from './steps/EmailStep'
 import { CheckIcon, InboxIcon, NoticeStep } from './steps/NoticeStep'
 import { PasswordStep } from './steps/PasswordStep'
 import type { AuthMode, SocialProvider } from './types'
+import { ROBOT_CHECK_AFTER_FAILURES } from './validation'
 
 type Step = 'email' | 'details' | 'magic-link-sent' | 'reset-link-sent' | 'success'
 
@@ -106,6 +107,7 @@ export function AuthCard({ initialMode, tagline }: AuthCardProps) {
             email={email}
             failedAttempts={failedAttempts}
             onFailedAttempt={() => setFailedAttempts((count) => count + 1)}
+            onCaptchaRequired={() => setFailedAttempts((count) => Math.max(count, ROBOT_CHECK_AFTER_FAILURES))}
             onEditEmail={() => goTo('email')}
             onLoggedIn={(user) => {
               setFailedAttempts(0)
