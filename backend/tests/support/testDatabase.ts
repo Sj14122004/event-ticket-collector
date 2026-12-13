@@ -1,4 +1,8 @@
 import 'dotenv/config'
+
+// Tests never talk to real Stripe, even when backend/.env holds keys for running the app.
+delete process.env.STRIPE_SECRET_KEY
+delete process.env.STRIPE_WEBHOOK_SECRET
 import { Pool } from 'pg'
 import { loadConfig } from '../../src/config/env'
 import { ensureDatabaseExists } from '../../src/db/ensureDatabase'

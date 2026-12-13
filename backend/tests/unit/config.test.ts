@@ -110,6 +110,22 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ JWT_SECRET: SECRET, SMTP_PASS: 'abcd' })).toThrow(/SMTP_USER/)
   })
 
+  it('takes card payments through Stripe when a secret key is set', () => {
+    const config = loadConfig({ JWT_SECRET: SECRET, STRIPE_SECRET_KEY: 'sk_test_123', STRIPE_WEBHOOK_SECRET: 'whsec_456' })
+    expect(config.stripe).toEqual({ secretKey: 'sk_test_123', webhookSecret: 'whsec_456' })
+    expect(loadConfig({ JWT_SECRET: SECRET, STRIPE_SECRET_KEY: 'sk_test_123' }).stripe).toEqual({ secretKey: 'sk_test_123', webhookSecret: undefined })
+  })
+
+  it('books without payment when no Stripe key is set', () => {
+    expect(loadConfig({ JWT_SECRET: SECRET }).stripe).toBeUndefined()
+    expect(loadConfig({ JWT_SECRET: SECRET, STRIPE_SECRET_KEY: ' ' }).stripe).toBeUndefined()
+  })
+
+  it('wants a Stripe secret key, not the publishable one, and a webhook secret only with a key', () => {
+    expect(() => loadConfig({ JWT_SECRET: SECRET, STRIPE_SECRET_KEY: 'pk_test_123' })).toThrow(/STRIPE_SECRET_KEY/)
+    expect(() => loadConfig({ JWT_SECRET: SECRET, STRIPE_WEBHOOK_SECRET: 'whsec_456' })).toThrow(/STRIPE_SECRET_KEY/)
+  })
+
   it('treats a blank TURNSTILE_SECRET_KEY as not set (the placeholder human check)', () => {
     expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: '' }).turnstileSecretKey).toBeUndefined()
     expect(loadConfig({ JWT_SECRET: SECRET, TURNSTILE_SECRET_KEY: ' turnstile-secret ' }).turnstileSecretKey).toBe('turnstile-secret')
