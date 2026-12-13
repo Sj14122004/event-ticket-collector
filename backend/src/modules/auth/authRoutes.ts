@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express'
 import { parseInput } from '../../shared/http/validate'
 import type { AuthService } from './authService'
-import { emailOnlySchema, loginSchema, registerSchema, resetPasswordSchema, tokenSchema } from './authSchemas'
+import { emailOnlySchema, googleSchema, loginSchema, registerSchema, resetPasswordSchema, tokenSchema } from './authSchemas'
 import { requireAuth } from './requireAuth'
 import type { TokenClaims, TokenService } from './tokenService'
 
@@ -34,6 +34,11 @@ export function buildAuthRouter(authService: AuthService, tokens: TokenService, 
 
   router.post('/login', async (req, res) => {
     res.json(await authService.login(parseInput(loginSchema, req.body)))
+  })
+
+  router.post('/google', async (req, res) => {
+    const { code, rememberMe } = parseInput(googleSchema, req.body)
+    res.json(await authService.continueWithGoogle(code, { rememberMe }))
   })
 
   router.post('/magic-link', async (req, res) => {

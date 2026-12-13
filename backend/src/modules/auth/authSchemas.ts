@@ -31,4 +31,10 @@ export const loginSchema = z.object({
 
 export const tokenSchema = z.object({ token })
 
+/** The one-time code from Google's sign-in popup. */
+export const googleSchema = z.object({
+  code: z.string({ error: 'The Google sign-in code is missing.' }).min(1, 'The Google sign-in code is missing.').max(2048),
+  rememberMe: z.boolean().optional().default(false),
+})
+
 export const resetPasswordSchema = z.object({ token, password: newPassword })
