@@ -93,15 +93,42 @@ interface Session {
 /** Keeps the login token: across browser restarts with "remember me", otherwise for this tab session only. */
 function saveSession(session: Session, rememberMe: boolean) {
   const value = JSON.stringify(session)
-  localStorage.removeItem(SESSION_KEY)
-  sessionStorage.removeItem(SESSION_KEY)
+  clearSession()
   ;(rememberMe ? localStorage : sessionStorage).setItem(SESSION_KEY, value)
 }
 
-/** The current login token and user, if someone is logged in. */
+export function clearSession() {
+  localStorage.removeItem(SESSION_KEY)
+  sessionStorage.removeItem(SESSION_KEY)
+}
+
+/**
+ * True when the token's expiry time has passed or cannot be read. This only decides what the
+ * app shows; the API still checks the signature and expiry of every token it receives.
+ */
+function isExpired(token: string): boolean {
+  const payload = token.split('.')[1]
+  if (!payload) return true
+  try {
+    const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: unknown }
+    return typeof exp !== 'number' || exp * 1000 <= Date.now()
+  } catch {
+    return true
+  }
+}
+
+/** The current login token and user, or null when nobody is logged in or the login has expired. */
 export function getSession(): Session | null {
   const value = localStorage.getItem(SESSION_KEY) ?? sessionStorage.getItem(SESSION_KEY)
-  return value ? (JSON.parse(value) as Session) : null
+  if (!value) return null
+  try {
+    const session = JSON.parse(value) as Partial<Session>
+    if (typeof session.token === 'string' && session.user && !isExpired(session.token)) return session as Session
+  } catch {
+    // Unreadable data counts as logged out.
+  }
+  clearSession() // expired or damaged: remove it so it is not read again
+  return null
 }
 
 /** Identifier-first step: does this email already have an account? */
